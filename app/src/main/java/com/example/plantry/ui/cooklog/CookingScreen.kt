@@ -646,7 +646,7 @@ private fun ConfirmDialog(
 }
 
 /**
- * A gray card with a planned recipe: its planned day as a date badge (a check while [selected]),
+ * A gray band across the full width with a planned recipe, its date badge in line with the history's: its planned day as a date badge (a check while [selected]),
  * the name (wrapping) and its current stats. Swiped either way, unless [swipeEnabled] is off, it
  * asks whether the recipe was cooked and logs it ([onDone]) or springs back; [onSwiped] runs on
  * each swipe.
@@ -662,7 +662,6 @@ internal fun PlannedCard(
     onDone: () -> Unit,
     thresholds: RecipeThresholds = RecipeThresholds(),
 ) {
-    val shape = RoundedCornerShape(16.dp)
     // Held at the edge from the swipe until the dialog is cancelled, or after "Gekocht" until the card is gone.
     var held by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
@@ -688,16 +687,14 @@ internal fun PlannedCard(
             held = true
             asking = true
         },
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = shape,
+        modifier = Modifier.padding(vertical = 4.dp),
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
                 .semantics { this.selected = selected }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-            shape = shape,
+            shape = RectangleShape,
             colors = CardDefaults.cardColors(
                 containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
