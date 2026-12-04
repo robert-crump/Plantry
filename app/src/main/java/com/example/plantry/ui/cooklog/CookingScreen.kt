@@ -713,6 +713,8 @@ internal fun PlannedCard(
                         item.snapshot.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     RecipeGlanceRow(item.snapshot.stats, heroes(item.snapshot.stats, thresholds))
                 }
