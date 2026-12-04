@@ -40,7 +40,6 @@
     <string name="dish_snack">Snack</string>
     <string name="recipe_page">Seite</string>
     <string name="recipe_servings">Portionen</string>
-    <string name="recipe_plant_points">Pflanzenpunkte</string>
     <string name="recipe_active_time">Arbeitszeit</string>
     <string name="recipe_price">Preis pro Portion</string>
     <string name="recipe_price_value">ca. %1$s €</string>
@@ -215,7 +214,8 @@
     <string name="recipe_search_planned">Geplant für %1$s</string>
     <string name="recipe_stats_grams">%1$dg</string>
     <string name="recipe_stats_kcal">%1$dkcal</string>
-    <string name="recipe_stats_missing">–</string>
+    <!-- %1$s is €, €€ or €€€ -->
+    <string name="recipe_price_band">Preisklasse %1$s</string>
     <string name="highlight_plant_point_power">Pflanzenpunkte-Power</string>
     <string name="highlight_low_calorie">Kalorienarm</string>
     <string name="plan_action">Planen</string>
@@ -327,7 +327,7 @@
         <item quantity="other">%1$d/%2$d Zutaten</item>
     </plurals>
     <string name="filter_protein">Protein-Power</string>
-    <string name="filter_carbs">Carb-Booster</string>
+    <string name="filter_carbs">Carb-Loader</string>
     <string name="filter_fibre">Ballaststoff-Bombe</string>
     <string name="filter_amount_protein">%s g Protein</string>
     <string name="filter_amount_carbs">%s g Kohlenhydrate</string>
@@ -517,6 +517,16 @@
     <string name="notifications_off">Benachrichtigungen sind für Plantry ausgeschaltet</string>
     <string name="notifications_open_settings">Einstellungen</string>
     <string name="settings_cooldown_range">%1$d bis %2$d Tage</string>
+    <string name="settings_recipe_highlights">Rezept-Highlights</string>
+    <string name="settings_recipe_highlights_hint">Ab wann ein Rezept einen Wert als Highlight zeigt, und die Preisklassen je Portion.</string>
+    <!-- %1$s is the threshold, such as "ab 30 g Protein je Portion" -->
+    <string name="settings_threshold_protein">%1$s · auch Ziel für Vorschläge</string>
+    <!-- %1$d and %2$d are the smallest and largest value allowed -->
+    <string name="settings_threshold_range">%1$d bis %2$d</string>
+    <string name="threshold_unit_plant_points">Pflanzenpunkte</string>
+    <string name="threshold_unit_grams">Gramm je Portion</string>
+    <string name="threshold_unit_kcal">kcal je Portion</string>
+    <string name="threshold_unit_euros">Euro je Portion</string>
     <plurals name="settings_cooldown_days">
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>
@@ -578,6 +588,10 @@
     <string name="about_at_least_per_portion">ab %1$s je Portion</string>
     <string name="about_at_most_kcal_per_portion">höchstens %1$d kcal je Portion</string>
     <string name="about_at_least_plant_points">ab %1$d Pflanzenpunkten</string>
+    <string name="about_price_bands">Preisklassen</string>
+    <string name="about_price_below">unter %1$d € je Portion</string>
+    <string name="about_price_between">%1$d € bis unter %2$d € je Portion</string>
+    <string name="about_price_from">ab %1$d € je Portion</string>
     <string name="about_ingredient_filters">Zutaten-Filter</string>
     <!-- %1$s is an amount such as "12 g Protein" -->
     <string name="about_at_least_per_100g">ab %1$s je 100 g</string>

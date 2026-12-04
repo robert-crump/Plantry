@@ -223,6 +223,7 @@ class Reminders(
             today = today,
             cooldownDays = settings.value.cooldownDays,
             proteinPerPortion = stats.proteinPerPortion,
+            proteinMin = settings.value.thresholds.protein,
         )
         return RecipeProposal(recipe, facts, hook, titleHook(hook, recipe.title))
     }

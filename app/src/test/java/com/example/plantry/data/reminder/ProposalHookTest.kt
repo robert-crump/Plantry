@@ -19,7 +19,8 @@ class ProposalHookTest {
         lastCooked: LocalDate? = today.minusDays(5),
         cooldownDays: Int = 14,
         protein: Double = 20.0,
-    ) = ProposalHook.of(weekPoints, newPlantPoints, lastCooked, today, cooldownDays, protein)
+        proteinMin: Int = 30,
+    ) = ProposalHook.of(weekPoints, newPlantPoints, lastCooked, today, cooldownDays, protein, proteinMin)
 
     @Test
     fun noneApplies() = assertNull(hook())
@@ -52,6 +53,12 @@ class ProposalHookTest {
     fun proteinPower_fromThirtyGramsRounded() {
         assertEquals(ProposalHook.ProteinPower(30), hook(protein = 29.5))
         assertNull(hook(protein = 29.4))
+    }
+
+    @Test
+    fun proteinPower_followsTheSetThreshold() {
+        assertEquals(ProposalHook.ProteinPower(25), hook(protein = 25.0, proteinMin = 25))
+        assertNull(hook(protein = 32.0, proteinMin = 35))
     }
 
     @Test

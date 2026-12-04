@@ -18,7 +18,9 @@ import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeIngredient
 import com.example.plantry.data.RecipeStats
+import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.StoreSection
+import com.example.plantry.data.Threshold
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -61,8 +63,10 @@ data class BackupFile(
          * ingredient price ([BackupIngredient.pricePerKg]); an earlier file's ingredients have none.
          * 6 adds the cooking steps ([BackupRecipe.steps]); an earlier file's recipes have none.
          * 7 adds the notes ([BackupRecipe.notes]); an earlier file's recipes have none.
+         * 8 adds the Rezept-Highlights thresholds ([BackupSettings.thresholds]); an earlier file's
+         * are the defaults.
          */
-        const val FORMAT_VERSION = 7
+        const val FORMAT_VERSION = 8
 
         /** The oldest format since the restart; still read. */
         private const val FIRST_FORMAT_VERSION = 1
@@ -116,7 +120,20 @@ class InvalidBackupException(val reason: Reason, cause: Throwable? = null) : Exc
 }
 
 @Serializable
-data class BackupSettings(val scanModel: String, val cooldownDays: Int)
+data class BackupSettings(
+    val scanModel: String,
+    val cooldownDays: Int,
+    /** By [Threshold] name, e.g. "PROTEIN" to 30; missing or invalid ones restore as their default. */
+    @EncodeDefault val thresholds: Map<String, Int> = emptyMap(),
+) {
+    fun recipeThresholds(): RecipeThresholds =
+        RecipeThresholds.of(Threshold.entries.associateWith { thresholds[it.name] })
+
+    companion object {
+        fun of(scanModel: String, cooldownDays: Int, thresholds: RecipeThresholds) =
+            BackupSettings(scanModel, cooldownDays, Threshold.entries.associate { it.name to thresholds[it] })
+    }
+}
 
 @Serializable
 data class BackupNutrition(

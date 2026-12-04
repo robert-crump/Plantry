@@ -10,6 +10,7 @@ import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeDao
 import com.example.plantry.data.RecipeLine
 import com.example.plantry.data.RecipeFacts
+import com.example.plantry.data.Threshold
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -26,13 +27,15 @@ class RecipeSuggester(
     private val cookLogDao: CookLogDao,
     /** Read on every suggestion, so a changed setting applies right away. */
     private val cooldownDays: () -> Int,
+    /** The Protein-Power threshold, the main dishes' protein target; read like [cooldownDays]. */
+    private val proteinTarget: () -> Int = { Threshold.PROTEIN.default },
     private val random: Random = Random.Default,
 ) {
     /** Up to [count] distinct main-dish ids, none of them in [exclude]. */
     suspend fun suggest(today: LocalDate, count: Int, exclude: Set<Long> = emptySet()): List<Long> {
         val state = load(today)
         val candidates = state.candidates(MAIN_DISHES)
-        return SuggestionRanker.mainDishes(cooldownDays(), candidates, state.week.goalReached)
+        return SuggestionRanker.mainDishes(cooldownDays(), candidates, state.week.goalReached, proteinTarget())
             .suggest(candidates, exclude, count, random)
     }
 

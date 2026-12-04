@@ -1,6 +1,7 @@
 package com.example.plantry.data.reminder
 
-import com.example.plantry.data.RecipeHighlight
+import com.example.plantry.data.RecipeThresholds
+import com.example.plantry.data.Threshold
 import com.example.plantry.data.planner.plantPointsGoalReachedWith
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -71,13 +72,15 @@ sealed class ProposalHook(override val id: String) : TitleHook {
             today: LocalDate,
             cooldownDays: Int,
             proteinPerPortion: Double,
+            /** The Protein-Power threshold, see [RecipeThresholds.protein]. */
+            proteinMin: Int = Threshold.PROTEIN.default,
         ): ProposalHook? {
             if (plantPointsGoalReachedWith(weekPoints, newPlantPoints)) return WeeklyGoal
             if (lastCooked == null) return New
             val days = ChronoUnit.DAYS.between(lastCooked, today)
             if (days >= 2L * cooldownDays) return LongAgo(days)
             val protein = proteinPerPortion.roundToInt()
-            if (protein >= RecipeHighlight.PROTEIN_MIN) return ProteinPower(protein)
+            if (protein >= proteinMin) return ProteinPower(protein)
             return null
         }
     }

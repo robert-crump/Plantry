@@ -386,6 +386,7 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                                 app.mealPlan,
                                 recipeRepository,
                                 ingredientRepository,
+                                settingsRepository.settings,
                                 skipRecipeId = route.skipRecipeId,
                             )
                         },
@@ -413,7 +414,7 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                     val justPlanned = handle.justPlanned()
                     RecipeListScreen(
                         viewModel = viewModel {
-                            RecipeListViewModel(recipeRepository, ingredientRepository, cookLogRepository, app.mealPlan, ingredientId)
+                            RecipeListViewModel(recipeRepository, ingredientRepository, cookLogRepository, app.mealPlan, settingsRepository.settings, ingredientId)
                         },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onAddRecipe = { navController.navigate(RecipeEditRoute()) },
@@ -435,6 +436,7 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                                 app.mealPlan,
                                 app.recipePhotoRepository,
                                 app.photoCompressor::compress,
+                                settingsRepository.settings,
                             )
                         },
                         onBack = { navController.popBackStack() },
@@ -555,7 +557,7 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                 }
                 composable<AboutRoute> {
                     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
-                    AboutScreen(cooldownDays = settings.cooldownDays, onBack = { navController.popBackStack() })
+                    AboutScreen(cooldownDays = settings.cooldownDays, thresholds = settings.thresholds, onBack = { navController.popBackStack() })
                 }
             }
         }

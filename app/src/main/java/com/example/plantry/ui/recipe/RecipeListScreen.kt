@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -77,10 +78,12 @@ import com.example.plantry.data.MealPlan
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeChip
 import com.example.plantry.data.RecipeFilter
+import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeListItem
 import com.example.plantry.data.RecipeQuery
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSort
+import com.example.plantry.data.settings.Settings
 import com.example.plantry.ui.AppBarSearchField
 import com.example.plantry.ui.FabMenu
 import com.example.plantry.ui.FabMenuAction
@@ -94,7 +97,7 @@ import com.example.plantry.ui.rememberFabVisibility
 import com.example.plantry.ui.rememberHideKeyboardOnScroll
 import com.example.plantry.ui.ToggleChip
 import com.example.plantry.ui.cooklog.JustPlanned
-import com.example.plantry.ui.cooklog.RecipeStatsRow
+import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.cooklog.label
 import com.example.plantry.ui.cooklog.lastCookedLabel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,7 +135,10 @@ class RecipeListViewModel(
     ingredientRepository: IngredientRepository,
     cookLogRepository: CookLogRepository,
     private val mealPlan: MealPlan,
+    /** For the thresholds the highlights and price bands are judged by. */
+    settings: StateFlow<Settings>,
     initialIngredientId: Long? = null,
+    private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
     /** Null until the defaults are known; they are set once, later only taps change the chips. */
@@ -147,16 +153,16 @@ class RecipeListViewModel(
         recipeRepository.observeRecipes(),
         recipeRepository.observeAllLines(),
         ingredientRepository.observeBook(),
-        cookLogRepository.observeLastCooked(),
+        combine(cookLogRepository.observeLastCooked(), settings, ::Pair),
         combine(chips.filterNotNull(), sort, search, ::Triple),
-    ) { recipes, lines, book, lastCooked, (chips, sort, search) ->
+    ) { recipes, lines, book, (lastCooked, settings), (chips, sort, search) ->
         val ingredients = book.ingredients
         val contents = book.contents
         val byId = book.byId
         val active = chips.active.filter { it !is RecipeChip.WithIngredient || it.ingredientId in byId }
         val filter = RecipeFilter.of(active, search)
         RecipeListUiState(
-            items = RecipeQuery.run(recipes, lines, byId, lastCooked, filter, sort, contents),
+            items = RecipeQuery.run(recipes, lines, byId, lastCooked, filter, sort, contents, settings.thresholds, today()),
             recipeCount = recipes.size,
             filter = filter,
             activeChips = active,
@@ -484,7 +490,8 @@ private fun IngredientFilterDialog(
 }
 
 /**
- * The name on up to two lines, then the stats with the cooking time on the right. A third line
+ * The name on up to two lines, then the [RecipeGlanceRow] (none without ingredients) with the
+ * cooking time on the right; sorted by protein or carbs, that stat always shows. A third line
  * shows how many of the filter's ingredients the recipe uses (from two on) and, sorted by last
  * cooked, when.
  */
@@ -506,7 +513,17 @@ private fun RecipeRow(item: RecipeListItem, sort: RecipeSort, ingredientCount: I
             overflow = TextOverflow.Ellipsis,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RecipeStatsRow(item.stats, Modifier.weight(1f), highlights = item.highlights)
+            if (item.hasLines) {
+                RecipeGlanceRow(
+                    item.stats,
+                    item.highlights,
+                    Modifier.weight(1f),
+                    alsoShown = sort.shownStat,
+                    priceBand = item.priceBand,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             CompactCookingTimeChip(item.recipe.totalTimeMinutes, Modifier.padding(start = 8.dp))
         }
         if (details.isNotEmpty()) {
@@ -529,6 +546,14 @@ private fun CenteredMessage(text: String, modifier: Modifier = Modifier) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** The stat a sort orders by, so the row shows it even when it isn't a hero. */
+private val RecipeSort.shownStat: RecipeHighlight?
+    get() = when (this) {
+        RecipeSort.PROTEIN -> RecipeHighlight.HIGH_PROTEIN
+        RecipeSort.CARBS -> RecipeHighlight.HIGH_CARB
+        else -> null
+    }
 
 private val RecipeSort.label: Int
     get() = when (this) {

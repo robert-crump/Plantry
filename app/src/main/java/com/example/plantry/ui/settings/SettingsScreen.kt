@@ -70,6 +70,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.plantry.R
+import com.example.plantry.data.Threshold
 import com.example.plantry.ui.LoadingIndicator
 import com.example.plantry.ui.rememberNotificationPermissionRequest
 import com.example.plantry.data.claude.ClaudeFailure
@@ -147,6 +148,8 @@ class SettingsViewModel(
 
     fun setCooldownDays(days: Int): Boolean = repository.setCooldownDays(days)
 
+    fun setThreshold(threshold: Threshold, value: Int): Boolean = repository.setThreshold(threshold, value)
+
     fun setReminderEnabled(kind: ReminderKind, enabled: Boolean) = repository.setReminderEnabled(kind, enabled)
 
     fun setReminderTime(kind: ReminderKind, time: LocalTime) = repository.setReminderTime(kind, time)
@@ -181,6 +184,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, backupViewModel: BackupViewMode
     var choosingModel by rememberSaveable { mutableStateOf(false) }
     var choosingTheme by rememberSaveable { mutableStateOf(false) }
     var editingCooldown by rememberSaveable { mutableStateOf(false) }
+    var editingThreshold by rememberSaveable { mutableStateOf<Threshold?>(null) }
     // The reminder whose time is being picked, and whether picking it is part of turning it on.
     var timeDialog by rememberSaveable { mutableStateOf<ReminderKind?>(null) }
     var turningOn by rememberSaveable { mutableStateOf(false) }
@@ -286,6 +290,21 @@ fun SettingsScreen(viewModel: SettingsViewModel, backupViewModel: BackupViewMode
                 },
             )
 
+            SectionHeader(R.string.settings_recipe_highlights)
+            SectionHint(R.string.settings_recipe_highlights_hint)
+            SettingsGroup(
+                *Threshold.entries.map { threshold ->
+                    @Composable {
+                        SettingsRow(
+                            icon = null,
+                            title = threshold.title(),
+                            summary = threshold.summary(settings.thresholds),
+                            onClick = { editingThreshold = threshold },
+                        )
+                    }
+                }.toTypedArray(),
+            )
+
             SectionHeader(R.string.settings_notifications)
             SettingsGroup(
                 *ReminderKind.entries.map { kind ->
@@ -372,6 +391,18 @@ fun SettingsScreen(viewModel: SettingsViewModel, backupViewModel: BackupViewMode
                 choosingTheme = false
             },
             onDismiss = { choosingTheme = false },
+        )
+    }
+
+    editingThreshold?.let { threshold ->
+        val allowed = settings.thresholds.allowed(threshold)
+        NumberDialog(
+            title = threshold.title(),
+            label = stringResource(threshold.unitLabel),
+            range = stringResource(R.string.settings_threshold_range, allowed.first, allowed.last),
+            initial = settings.thresholds[threshold],
+            onSave = { value -> viewModel.setThreshold(threshold, value).also { saved -> if (saved) editingThreshold = null } },
+            onDismiss = { editingThreshold = null },
         )
     }
 
@@ -584,13 +615,38 @@ internal fun <T> ChoiceDialog(
 
 /** [onSave] returns false when the number of days was rejected, which keeps the dialog open with an error. */
 @Composable
-private fun CooldownDialog(initialDays: Int, onSave: (Int) -> Boolean, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initialDays.toString()) }
+private fun CooldownDialog(initialDays: Int, onSave: (Int) -> Boolean, onDismiss: () -> Unit) = NumberDialog(
+    title = stringResource(R.string.settings_cooldown),
+    label = stringResource(R.string.settings_cooldown_label),
+    range = stringResource(
+        R.string.settings_cooldown_range,
+        SettingsRepository.COOLDOWN_RANGE.first,
+        SettingsRepository.COOLDOWN_RANGE.last,
+    ),
+    initial = initialDays,
+    onSave = onSave,
+    onDismiss = onDismiss,
+)
+
+/**
+ * A whole number with what it may be ([range]) below the field. [onSave] returns false when the
+ * number was rejected, which keeps the dialog open with an error; text that isn't a whole number is too.
+ */
+@Composable
+private fun NumberDialog(
+    title: String,
+    label: String,
+    range: String,
+    initial: Int,
+    onSave: (Int) -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(initial.toString()) }
     var error by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_cooldown)) },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = text,
@@ -598,19 +654,11 @@ private fun CooldownDialog(initialDays: Int, onSave: (Int) -> Boolean, onDismiss
                     text = it
                     error = false
                 },
-                label = { Text(stringResource(R.string.settings_cooldown_label)) },
+                label = { Text(label) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = error,
-                supportingText = {
-                    Text(
-                        stringResource(
-                            R.string.settings_cooldown_range,
-                            SettingsRepository.COOLDOWN_RANGE.first,
-                            SettingsRepository.COOLDOWN_RANGE.last,
-                        ),
-                    )
-                },
+                supportingText = { Text(range) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },

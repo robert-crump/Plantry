@@ -43,24 +43,30 @@ import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.MixContents
 import com.example.plantry.data.MealPlan
 import com.example.plantry.data.Recipe
+import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeLine
 import com.example.plantry.data.resolve
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
+import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.planner.RecipeSuggester
 import com.example.plantry.data.planner.SuggestionRounds
 import com.example.plantry.data.planner.WeekPlants
 import com.example.plantry.data.planner.plantPointsGoalReachedWith
+import com.example.plantry.data.settings.Settings
 import com.example.plantry.ui.cooklog.PlanDatePickerDialog
 import com.example.plantry.ui.cooklog.PlantPointsScore
-import com.example.plantry.ui.cooklog.RecipeStatsRow
+import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.cooklog.WeekPlantPointsScore
 import com.example.plantry.ui.recipe.CompactCookingTimeChip
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -111,6 +117,7 @@ class SuggestionsViewModel(
     private val mealPlan: MealPlan,
     private val recipeRepository: RecipeRepository,
     private val ingredientRepository: IngredientRepository,
+    settings: StateFlow<Settings>,
     /** A recipe the first round leaves out, e.g. the one a notification just proposed. */
     skipRecipeId: Long? = null,
     private val clock: () -> LocalDate = LocalDate::now,
@@ -128,6 +135,10 @@ class SuggestionsViewModel(
 
     /** Null until the first round is loaded, so the empty message doesn't flash. */
     val suggestions: StateFlow<Suggestions?> = _suggestions.asStateFlow()
+
+    /** What the cards judge their hero stats by. */
+    val thresholds: StateFlow<RecipeThresholds> = settings.map { it.thresholds }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settings.value.thresholds)
 
     init {
         reroll()
@@ -168,6 +179,7 @@ fun SuggestionsScreen(
     onPlanned: (recipeId: Long, title: String, date: LocalDate) -> Unit,
 ) {
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val thresholds by viewModel.thresholds.collectAsStateWithLifecycle()
     var confirmId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Scaffold(
@@ -213,6 +225,7 @@ fun SuggestionsScreen(
                     SuggestionCardView(
                         card,
                         current.reachesGoal(card),
+                        thresholds,
                         onClick = { onRecipeClick(card.recipeId) },
                         onPlan = { confirmId = card.recipeId },
                     )
@@ -229,6 +242,7 @@ fun SuggestionsScreen(
                         SuggestionCardView(
                             card,
                             current.reachesGoal(card),
+                            thresholds,
                             onClick = { onRecipeClick(card.recipeId) },
                             onPlan = { confirmId = card.recipeId },
                         )
@@ -254,7 +268,13 @@ fun SuggestionsScreen(
  * and the calendar button that plans it ([onPlan]).
  */
 @Composable
-private fun SuggestionCardView(card: SuggestionCard, reachGoal: Boolean, onClick: () -> Unit, onPlan: () -> Unit) {
+private fun SuggestionCardView(
+    card: SuggestionCard,
+    reachGoal: Boolean,
+    thresholds: RecipeThresholds,
+    onClick: () -> Unit,
+    onPlan: () -> Unit,
+) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,7 +299,11 @@ private fun SuggestionCardView(card: SuggestionCard, reachGoal: Boolean, onClick
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RecipeStatsRow(card.snapshot.stats, Modifier.weight(1f))
+                RecipeGlanceRow(
+                    card.snapshot.stats,
+                    RecipeHighlight.of(card.snapshot.stats, hasLines = true, thresholds),
+                    Modifier.weight(1f),
+                )
                 CompactCookingTimeChip(card.totalTimeMinutes, Modifier.padding(start = 8.dp))
             }
             if (card.ingredients.isNotEmpty()) {

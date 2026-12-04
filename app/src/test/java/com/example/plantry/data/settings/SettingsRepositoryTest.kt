@@ -1,5 +1,7 @@
 package com.example.plantry.data.settings
 
+import com.example.plantry.data.RecipeThresholds
+import com.example.plantry.data.Threshold
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -114,6 +116,31 @@ class SettingsRepositoryTest {
         assertFalse(repository.setCooldownDays(366))
 
         assertEquals(21, repository.settings.value.cooldownDays)
+    }
+
+    @Test
+    fun thresholds_defaultAndAreStored() {
+        assertEquals(RecipeThresholds(), repository.settings.value.thresholds)
+
+        assertTrue(repository.setThreshold(Threshold.PROTEIN, 25))
+
+        assertEquals(25, repository.settings.value.thresholds.protein)
+        assertEquals(25, SettingsRepository(storage, ReversingCipher).settings.value.thresholds.protein)
+    }
+
+    @Test
+    fun setThreshold_rejectsOutOfRangeAndCrossingPriceBands() {
+        assertFalse(repository.setThreshold(Threshold.KCAL, 0))
+        assertFalse(repository.setThreshold(Threshold.PRICE_MID, 4))
+
+        assertEquals(RecipeThresholds(), repository.settings.value.thresholds)
+    }
+
+    @Test
+    fun thresholds_unreadable_fallBackToDefault() {
+        storage.putString(Threshold.FIBRE.storageKey, "viel")
+
+        assertEquals(10, SettingsRepository(storage, ReversingCipher).settings.value.thresholds.fibre)
     }
 
     @Test

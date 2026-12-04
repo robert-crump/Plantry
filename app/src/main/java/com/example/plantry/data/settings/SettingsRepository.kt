@@ -1,5 +1,7 @@
 package com.example.plantry.data.settings
 
+import com.example.plantry.data.RecipeThresholds
+import com.example.plantry.data.Threshold
 import com.example.plantry.data.claude.ResolvedModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +66,8 @@ data class Settings(
     val swipeHintSeen: Boolean = false,
     /** Whether the user accepted once that Claude costs credit; no Claude call happens before. */
     val claudeCostsAccepted: Boolean = false,
+    /** "Rezept-Highlights": where each recipe highlight and price band starts. */
+    val thresholds: RecipeThresholds = RecipeThresholds(),
 ) {
     val hasApiKey: Boolean get() = maskedApiKey != null
 
@@ -121,6 +125,23 @@ class SettingsRepository(
         return true
     }
 
+    /**
+     * Stores [value] if [RecipeThresholds.allowed] permits it; returns false (and stores nothing)
+     * otherwise, e.g. a €€ band at or above the €€€ band.
+     */
+    fun setThreshold(threshold: Threshold, value: Int): Boolean {
+        _settings.value.thresholds.with(threshold, value) ?: return false
+        storage.putString(threshold.storageKey, value.toString())
+        _settings.value = load()
+        return true
+    }
+
+    /** Replaces every threshold at once, e.g. from a backup, where one at a time could clash between the price bands. */
+    fun setThresholds(thresholds: RecipeThresholds) {
+        Threshold.entries.forEach { storage.putString(it.storageKey, thresholds[it].toString()) }
+        _settings.value = load()
+    }
+
     fun setReminderEnabled(kind: ReminderKind, enabled: Boolean) {
         storage.putString(kind.enabledKey, enabled.toString())
         _settings.value = load()
@@ -173,6 +194,7 @@ class SettingsRepository(
         themeMode = ThemeMode.fromStorageValue(storage.getString(KEY_THEME_MODE)),
         swipeHintSeen = storage.getString(KEY_SWIPE_HINT_SEEN)?.toBooleanStrictOrNull() ?: false,
         claudeCostsAccepted = storage.getString(KEY_CLAUDE_COSTS_ACCEPTED)?.toBooleanStrictOrNull() ?: false,
+        thresholds = RecipeThresholds.of(Threshold.entries.associateWith { storage.getString(it.storageKey)?.toIntOrNull() }),
     )
 
     private fun parseTime(text: String): LocalTime? =

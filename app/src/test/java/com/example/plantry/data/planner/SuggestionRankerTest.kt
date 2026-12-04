@@ -40,6 +40,14 @@ class SuggestionRankerTest {
     }
 
     @Test
+    fun mainDishes_proteinTargetIsTheSetThreshold() {
+        val candidates = listOf(candidate(1, protein = 25.0))
+
+        assertEquals(1.0, SuggestionRanker.mainDishes(21, candidates, goalReached = false, proteinTarget = 25).rank(candidates).single().score, 1e-9)
+        assertEquals(0.5, SuggestionRanker.mainDishes(21, candidates, goalReached = false, proteinTarget = 50).rank(candidates).single().score, 1e-9)
+    }
+
+    @Test
     fun plantPoints_inProportionToTheMostNewPoints() {
         val candidates = listOf(candidate(1).copy(newPlantPoints = 4.0), candidate(2).copy(newPlantPoints = 1.0), candidate(3))
         val term = PlantPointsTerm.of(candidates, goalReached = false)

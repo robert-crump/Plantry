@@ -101,7 +101,10 @@ import com.example.plantry.data.PlanOrigin
 import com.example.plantry.data.PlannedItem
 import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.MealPlan
+import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeRepository
+import com.example.plantry.data.RecipeStats
+import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.groupByWeek
 import com.example.plantry.data.weeklyPlantPoints
 import com.example.plantry.data.settings.SettingsRepository
@@ -161,6 +164,10 @@ class CookingViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun swipeHintSeen() = settingsRepository.setSwipeHintSeen()
+
+    /** What the planned cards and log entries judge their hero stats by. */
+    val thresholds: StateFlow<RecipeThresholds> = settingsRepository.settings.map { it.thresholds }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settingsRepository.settings.value.thresholds)
 
     private var seenPlans = mealPlan.plans.value
 
@@ -252,6 +259,7 @@ fun CookingScreen(
     val planned by viewModel.planned.collectAsStateWithLifecycle()
     val weeklyPlantPoints by viewModel.weeklyPlantPoints.collectAsStateWithLifecycle()
     val showSwipeHint by viewModel.showSwipeHint.collectAsStateWithLifecycle()
+    val thresholds by viewModel.thresholds.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -495,6 +503,7 @@ fun CookingScreen(
                                     onLongClick = { togglePlanned(item.recipeId) },
                                     onSwiped = viewModel::swipeHintSeen,
                                     onDone = { viewModel.done(listOf(item)) },
+                                    thresholds = thresholds,
                                 )
                             }
                         }
@@ -516,6 +525,7 @@ fun CookingScreen(
                                     // A deleted recipe has nothing to open.
                                     onClick = if (selecting) ({ toggleLog(entry.id) }) else entry.recipeId?.let { id -> { onRecipeClick(id) } },
                                     onLongClick = { toggleLog(entry.id) },
+                                    thresholds = thresholds,
                                     modifier = Modifier.animateItem(),
                                 )
                             }
@@ -650,6 +660,7 @@ internal fun PlannedCard(
     onLongClick: () -> Unit,
     onSwiped: () -> Unit,
     onDone: () -> Unit,
+    thresholds: RecipeThresholds = RecipeThresholds(),
 ) {
     val shape = RoundedCornerShape(16.dp)
     // Held at the edge from the swipe until the dialog is cancelled, or after "Gekocht" until the card is gone.
@@ -703,7 +714,7 @@ internal fun PlannedCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    RecipeStatsRow(item.snapshot.stats)
+                    RecipeGlanceRow(item.snapshot.stats, heroes(item.snapshot.stats, thresholds))
                 }
             }
         }
@@ -804,6 +815,12 @@ private fun DoneSwipeBox(
 
 private val SwipeIconSize = 24.dp
 
+/**
+ * The hero stats of a planned or cooked recipe, by today's thresholds. Its zeros never pass one, so
+ * a recipe that had no ingredients shows only the leaf.
+ */
+private fun heroes(stats: RecipeStats, thresholds: RecipeThresholds) = RecipeHighlight.of(stats, hasLines = true, thresholds)
+
 /** A history entry, its date badge a check while [selected]; [onClick] is null when there is nothing to open. */
 @Composable
 private fun HistoryRow(
@@ -811,6 +828,7 @@ private fun HistoryRow(
     selected: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: () -> Unit,
+    thresholds: RecipeThresholds,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -833,7 +851,7 @@ private fun HistoryRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            RecipeStatsRow(entry.stats)
+            RecipeGlanceRow(entry.stats, heroes(entry.stats, thresholds))
         }
     }
 }

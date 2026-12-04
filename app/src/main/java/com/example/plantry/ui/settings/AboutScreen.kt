@@ -38,8 +38,9 @@ import com.example.plantry.R
 import com.example.plantry.data.IngredientChip
 import com.example.plantry.data.IngredientFilters
 import com.example.plantry.data.PlantPoints
+import com.example.plantry.data.PriceBand
 import com.example.plantry.data.RecipeHighlight
-import com.example.plantry.data.RecipeNutrition
+import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.planner.SuggestionRanker
 import com.example.plantry.data.planner.WeeklyPlantPointsGoal
 import com.example.plantry.ui.cooklog.icon
@@ -54,12 +55,12 @@ private const val OPEN_FOOD_FACTS_URL = "https://world.openfoodfacts.org"
 private const val USDA_URL = "https://fdc.nal.usda.gov/"
 
 /**
- * What Plantry is for and the rules behind its numbers. Every threshold comes from its constant and
- * the cooldown from the settings, so the text can't drift from what the app does.
+ * What Plantry is for and the rules behind its numbers. The recipe thresholds and the cooldown come
+ * from the settings and the rest from their constants, so the text can't drift from what the app does.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(cooldownDays: Int, onBack: () -> Unit) {
+fun AboutScreen(cooldownDays: Int, thresholds: RecipeThresholds, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -98,10 +99,17 @@ fun AboutScreen(cooldownDays: Int, onBack: () -> Unit) {
             SettingsGroup(
                 *RecipeHighlight.entries.map { highlight ->
                     @Composable {
-                        AboutRow(stringResource(highlight.label), highlight.threshold()) {
+                        AboutRow(stringResource(highlight.label), highlight.thresholdText(thresholds)) {
                             Icon(highlight.icon, contentDescription = null)
                         }
                     }
+                }.toTypedArray(),
+            )
+
+            AboutHeader(R.string.about_price_bands)
+            SettingsGroup(
+                *PriceBand.entries.map { band ->
+                    @Composable { AboutRow(band.symbol, band.rangeText(thresholds)) }
                 }.toTypedArray(),
             )
 
@@ -128,7 +136,7 @@ fun AboutScreen(cooldownDays: Int, onBack: () -> Unit) {
                             ),
                             labeled(
                                 R.string.about_suggestions_protein_label,
-                                stringResource(R.string.about_suggestions_protein, RecipeNutrition.PROTEIN_MIN.toInt()),
+                                stringResource(R.string.about_suggestions_protein, thresholds.protein),
                             ),
                             labeled(R.string.about_suggestions_plants_label, stringResource(R.string.about_suggestions_plants)),
                             AnnotatedString(stringResource(R.string.about_suggestions_never_excluded)),
@@ -197,22 +205,6 @@ private fun plantPointRows(): Array<@Composable () -> Unit> = listOf(
     PlantPoints.QUARTER to R.string.plant_points_info_quarter,
     PlantPoints.ZERO to R.string.plant_points_info_zero,
 ).map { (points, text) -> @Composable { AboutRow(plantPointsLabel(points), stringResource(text)) } }.toTypedArray()
-
-@Composable
-private fun perPortion(@StringRes amountLabel: Int, grams: Int): String = stringResource(
-    R.string.about_at_least_per_portion,
-    stringResource(amountLabel, formatDecimal(grams.toDouble(), currentLocale())),
-)
-
-@Composable
-private fun RecipeHighlight.threshold(): String =
-    when (this) {
-        RecipeHighlight.PLANT_POINT_POWER -> stringResource(R.string.about_at_least_plant_points, RecipeHighlight.PLANT_POINTS_MIN)
-        RecipeHighlight.HIGH_PROTEIN -> perPortion(R.string.filter_amount_protein, RecipeHighlight.PROTEIN_MIN)
-        RecipeHighlight.HIGH_CARB -> perPortion(R.string.filter_amount_carbs, RecipeHighlight.CARBS_MIN)
-        RecipeHighlight.HIGH_FIBRE -> perPortion(R.string.filter_amount_fibre, RecipeHighlight.FIBRE_MIN)
-        RecipeHighlight.LOW_CALORIE -> stringResource(R.string.about_at_most_kcal_per_portion, RecipeHighlight.KCAL_MAX)
-    }
 
 @Composable
 private fun IngredientChip.threshold(): String {

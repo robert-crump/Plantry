@@ -100,6 +100,7 @@ class PlantryApplication : Application() {
             database.ingredientDao(),
             database.cookLogDao(),
             cooldownDays = { settingsRepository.settings.value.cooldownDays },
+            proteinTarget = { settingsRepository.settings.value.thresholds.protein },
         )
     }
 

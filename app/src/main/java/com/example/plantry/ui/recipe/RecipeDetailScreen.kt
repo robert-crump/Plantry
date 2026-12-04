@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,6 +79,7 @@ import com.example.plantry.data.CookingSteps
 import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.Nutrient
 import com.example.plantry.data.MealPlan
+import com.example.plantry.data.PriceBand
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeFacts
@@ -90,15 +90,14 @@ import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeStats
 import com.example.plantry.data.StoreSection
 import com.example.plantry.data.resolve
+import com.example.plantry.data.settings.Settings
 import com.example.plantry.ui.HideOnScrollFab
 import com.example.plantry.ui.ShowMoreToggle
 import com.example.plantry.ui.collapsedCount
 import com.example.plantry.ui.cooklog.PlanDatePickerDialog
-import com.example.plantry.ui.cooklog.icon
-import com.example.plantry.ui.cooklog.label
+import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.ingredient.label
 import com.example.plantry.ui.rememberFabVisibility
-import com.example.plantry.ui.theme.highlightGreen
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +113,8 @@ data class RecipeDetailUiState(
     val price: RecipePrice,
     val stats: RecipeStats,
     val highlights: Set<RecipeHighlight>,
+    /** Null without a price. */
+    val priceBand: PriceBand?,
     /** The day it is planned for; null while it isn't on Geplant. */
     val plannedOn: LocalDate?,
 )
@@ -128,6 +129,8 @@ class RecipeDetailViewModel(
     private val mealPlan: MealPlan,
     private val photoRepository: RecipePhotoRepository,
     private val compressPhoto: suspend (Uri) -> ByteArray?,
+    /** For the thresholds the highlights and price band are judged by. */
+    settings: StateFlow<Settings>,
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     /** The photos of the cookbook pages, in order; null until read. */
@@ -140,11 +143,13 @@ class RecipeDetailViewModel(
         repository.observeLines(recipeId),
         ingredientRepository.observeBook(),
         mealPlan.observePlanned(recipeId),
-    ) { recipe, lines, book, planned ->
+        settings,
+    ) { recipe, lines, book, planned, settings ->
         if (recipe == null) return@combine null
         val byId = book.byId
         val facts = RecipeFacts.of(recipe, lines, book)
         val stats = facts.stats
+        val price = facts.price(clock())
         RecipeDetailUiState(
             recipe = recipe,
             // Grouped by store section, in recipe order within each.
@@ -153,9 +158,10 @@ class RecipeDetailViewModel(
                 ShownLine(line.ingredientId, line.resolve(ingredient?.name.orEmpty()).text, ingredient?.storeSection ?: StoreSection.OTHER)
             }.sortedBy { it.section },
             nutrition = facts.nutrition,
-            price = facts.price(clock()),
+            price = price,
             stats = stats,
-            highlights = RecipeHighlight.of(stats, hasLines = lines.isNotEmpty()),
+            highlights = RecipeHighlight.of(stats, hasLines = lines.isNotEmpty(), settings.thresholds),
+            priceBand = PriceBand.of(price, settings.thresholds),
             plannedOn = planned?.plannedOn,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -288,13 +294,18 @@ fun RecipeDetailScreen(
                     onAdd = { choosingPhotoSource = true },
                 )
             }
-            if (detail.highlights.isNotEmpty()) {
-                HighlightTags(detail.highlights, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+            // Without lines its zeros would say nothing.
+            if (detail.lines.isNotEmpty()) {
+                Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f), priceBand = detail.priceBand, green = true)
+                    CompactCookingTimeChip(current.totalTimeMinutes, Modifier.padding(start = 8.dp))
+                }
             }
-            // Without lines a 0 would say nothing.
             MetadataCard(
                 current,
-                plantPoints = detail.stats.roundedPlantPoints.takeIf { detail.lines.isNotEmpty() },
                 price = detail.price.takeIf { detail.lines.isNotEmpty() },
                 onPriceClick = { showPrice = true },
             )
@@ -496,7 +507,6 @@ private fun DetailCard(content: @Composable () -> Unit) {
 @Composable
 private fun MetadataCard(
     recipe: Recipe,
-    plantPoints: Int?,
     /** Null without lines, which shows "—"; tapping the cell opens the [PriceSheet]. */
     price: RecipePrice?,
     onPriceClick: () -> Unit,
@@ -512,12 +522,9 @@ private fun MetadataCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 MetadataCell(R.string.recipe_servings, Modifier.weight(1f)) { MetadataValue(recipe.servings.toString()) }
-                MetadataCell(R.string.recipe_plant_points, Modifier.weight(1f)) {
-                    MetadataValue(plantPoints?.toString() ?: stringResource(R.string.recipe_time_none))
-                }
+                MetadataCell(R.string.recipe_dish, Modifier.weight(1f)) { MetadataValue(stringResource(recipe.dish.label)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MetadataCell(R.string.recipe_dish, Modifier.weight(1f)) { MetadataValue(stringResource(recipe.dish.label)) }
                 if (price == null) {
                     MetadataCell(R.string.recipe_price, Modifier.weight(1f)) { MetadataValue(stringResource(R.string.recipe_time_none)) }
                 } else {
@@ -530,38 +537,6 @@ private fun MetadataCard(
                 }
             }
             MetadataCell(R.string.recipe_source, Modifier.fillMaxWidth()) { MetadataValue(sourceLabel(recipe)) }
-        }
-    }
-}
-
-/** A green tag per highlight, wrapping onto a second line when they don't fit. Not tappable. */
-@Composable
-private fun HighlightTags(highlights: Set<RecipeHighlight>, modifier: Modifier = Modifier) {
-    FlowRow(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RecipeHighlight.entries.filter { it in highlights }.forEach { HighlightTag(it) }
-    }
-}
-
-@Composable
-private fun HighlightTag(highlight: RecipeHighlight) {
-    val green = highlightGreen
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = green.copy(alpha = 0.12f),
-        contentColor = green,
-        border = BorderStroke(1.dp, green),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp))
-            Text(stringResource(highlight.label), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

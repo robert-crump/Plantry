@@ -17,7 +17,9 @@ import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeIngredient
 import com.example.plantry.data.RecipeStats
+import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.StoreSection
+import com.example.plantry.data.Threshold
 import com.example.plantry.data.settings.ScanModel
 import com.example.plantry.data.settings.SecretCipher
 import com.example.plantry.data.settings.SettingsRepository
@@ -48,6 +50,8 @@ class BackupRepositoryTest {
         settings.setApiKey(apiKey)
         settings.setScanModel(ScanModel.SONNET)
         settings.setCooldownDays(14)
+        settings.setThreshold(Threshold.PROTEIN, 25)
+        settings.setThreshold(Threshold.PRICE_HIGH, 5)
     }
 
     @Test
@@ -67,6 +71,8 @@ class BackupRepositoryTest {
         assertEquals(source.photos.contents(), target.photos.contents())
         assertEquals(ScanModel.SONNET, target.settings.settings.value.scanModel)
         assertEquals(14, target.settings.settings.value.cooldownDays)
+        assertEquals(source.settings.settings.value.thresholds, target.settings.settings.value.thresholds)
+        assertEquals(25, target.settings.settings.value.thresholds.protein)
         assertEquals(json, target.export())
     }
 
@@ -79,7 +85,7 @@ class BackupRepositoryTest {
         assertTrue(json.replace(Regex("\\s+"), "").contains("\"photos\":[\"AQID/w==\",\"BA==\"]"))
         assertTrue(json.contains("\"photos\": []"))
         assertFalse(json.contains("\"photo\":"))
-        assertTrue(json.contains("\"formatVersion\": 7"))
+        assertTrue(json.contains("\"formatVersion\": 8"))
         assertTrue(json.contains("\"dish\": \"MAIN\""))
         assertFalse(json.contains("\"reviewed\""))
         assertFalse(json.contains("\"origin\""))
@@ -118,7 +124,7 @@ class BackupRepositoryTest {
 
     @Test
     fun read_rejectsNewerFormatVersion() = runTest {
-        val newer = source.export().replace("\"formatVersion\": 7,", "\"formatVersion\": 8,")
+        val newer = source.export().replace("\"formatVersion\": 8,", "\"formatVersion\": 9,")
 
         val error = readError(newer)
 
@@ -216,6 +222,29 @@ class BackupRepositoryTest {
         target.repository.import(target.repository.read(format6))
 
         assertEquals(source.store.data.copy(recipes = source.store.data.recipes.map { it.copy(notes = "") }), target.store.data)
+    }
+
+    @Test
+    fun read_importsAFormat7FileWithDefaultThresholds() = runTest {
+        val file = Json.parseToJsonElement(source.export()).jsonObject
+        val settings = JsonObject(file.getValue("settings").jsonObject - "thresholds")
+        val format7 = JsonObject(file + ("formatVersion" to JsonPrimitive(7)) + ("settings" to settings)).toString()
+        val target = Device().apply { this.settings.setThreshold(Threshold.CARBS, 70) }
+
+        target.repository.import(target.repository.read(format7))
+
+        assertEquals(RecipeThresholds(), target.settings.settings.value.thresholds)
+    }
+
+    @Test
+    fun read_invalidThreshold_restoresAsItsDefault() = runTest {
+        val json = source.export().replace(Regex("\"PROTEIN\": 25"), "\"PROTEIN\": 0")
+        val target = Device()
+
+        target.repository.import(target.repository.read(json))
+
+        assertEquals(30, target.settings.settings.value.thresholds.protein)
+        assertEquals(5, target.settings.settings.value.thresholds.priceHigh)
     }
 
     @Test

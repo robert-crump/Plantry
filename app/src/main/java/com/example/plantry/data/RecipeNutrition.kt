@@ -22,9 +22,6 @@ data class RecipeNutrition(
         const val TOP_CONTRIBUTOR_COUNT = 3
         const val MIN_CONTRIBUTOR_SHARE = 0.1
 
-        /** Grams of protein per portion the plan aims for. */
-        const val PROTEIN_MIN = 30.0
-
         fun calculate(lines: List<NutritionLine>, servings: Int): RecipeNutrition {
             require(servings > 0) { "servings must be positive, was $servings" }
             // An ingredient used on several lines counts as one contributor.

@@ -66,6 +66,7 @@ class BackupRepository(
         withContext(Dispatchers.IO) { photos.replaceAll(file.photos()) }
         settings.setScanModel(ScanModel.fromStored(file.settings.scanModel))
         settings.setCooldownDays(file.settings.cooldownDays)
+        settings.setThresholds(file.settings.recipeThresholds())
         setBaseline(currentJson())
     }
 
@@ -95,7 +96,7 @@ class BackupRepository(
     private suspend fun currentJson(): String {
         val snapshot = store.snapshot()
         val photos = withContext(Dispatchers.IO) { photos.all() }
-        val settings = settings.settings.value.let { BackupSettings(it.scanModel.storageValue, it.cooldownDays) }
+        val settings = settings.settings.value.let { BackupSettings.of(it.scanModel.storageValue, it.cooldownDays, it.thresholds) }
         return withContext(Dispatchers.Default) { BackupFile.encode(snapshot.toFile(photos, settings)) }
     }
 

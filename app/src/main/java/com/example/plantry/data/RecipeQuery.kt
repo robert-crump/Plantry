@@ -110,6 +110,10 @@ data class RecipeListItem(
     /** How many of the filter's ingredients the recipe uses; 0 without an ingredient filter. */
     val matchedIngredients: Int,
     val highlights: Set<RecipeHighlight> = emptySet(),
+    /** Null without a price. */
+    val priceBand: PriceBand? = null,
+    /** False for a recipe without ingredient lines, whose zeros say nothing. */
+    val hasLines: Boolean = true,
 ) {
     val proteinPerPortion: Double get() = stats.proteinPerPortion
     val carbsPerPortion: Double get() = stats.carbsPerPortion
@@ -126,6 +130,7 @@ object RecipeQuery {
      * The recipes passing [filter], sorted by [sort]. With an ingredient filter, recipes using more
      * of the chosen ingredients come first and [sort] only breaks ties; the title breaks the rest.
      * Lines whose ingredient is missing are skipped; plant points resolve mixes by [contents].
+     * Highlights and price bands are judged against [thresholds].
      */
     fun run(
         recipes: List<Recipe>,
@@ -135,6 +140,8 @@ object RecipeQuery {
         filter: RecipeFilter,
         sort: RecipeSort,
         contents: MixContents = emptyMap(),
+        thresholds: RecipeThresholds = RecipeThresholds(),
+        today: LocalDate = LocalDate.now(),
     ): List<RecipeListItem> {
         val linesByRecipe = lines.groupBy { it.recipeId }
         val wanted = filter.ingredientIds.filter { it in ingredients }
@@ -144,7 +151,9 @@ object RecipeQuery {
             .filter { recipe -> atMost(recipe.activeTimeMinutes, filter.maxActiveMinutes) }
             .filter { recipe -> filter.dish == null || recipe.dish == filter.dish }
             .filter { recipe -> titleMatches(recipe.title, filter.title) }
-            .map { recipe -> item(recipe, linesByRecipe[recipe.id].orEmpty(), ingredients, contents, lastCooked, wanted) }
+            .map { recipe ->
+                item(recipe, linesByRecipe[recipe.id].orEmpty(), ingredients, contents, lastCooked, wanted, thresholds, today)
+            }
             .filter { wanted.isEmpty() || it.matchedIngredients > 0 }
             .filter { it.highlights.containsAll(filter.highlights) }
             .sortedWith(
@@ -182,15 +191,20 @@ object RecipeQuery {
         contents: MixContents,
         lastCooked: Map<Long, LocalDate>,
         wanted: List<Long>,
+        thresholds: RecipeThresholds,
+        today: LocalDate,
     ): RecipeListItem {
         val used = recipeLines.mapTo(mutableSetOf()) { it.ingredientId }
         val stats = RecipeStats.of(recipe, recipeLines, ingredients, contents)
+        val price = RecipePrice.calculate(priceLines(recipeLines, ingredients), recipe.servings, today)
         return RecipeListItem(
             recipe = recipe,
             stats = stats,
             lastCookedOn = lastCooked[recipe.id],
             matchedIngredients = wanted.count { it in used },
-            highlights = RecipeHighlight.of(stats, hasLines = recipeLines.isNotEmpty()),
+            highlights = RecipeHighlight.of(stats, hasLines = recipeLines.isNotEmpty(), thresholds),
+            priceBand = PriceBand.of(price, thresholds),
+            hasLines = recipeLines.isNotEmpty(),
         )
     }
 

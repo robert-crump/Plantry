@@ -315,6 +315,40 @@ class RecipeQueryTest {
     }
 
     @Test
+    fun highlightFilter_followsTheSetThreshold() {
+        // Per portion: Shake 40 g protein, Linsen 25 g.
+        val recipes = listOf(recipe(1, "Shake"), recipe(2, "Linsen"))
+        val lines = listOf(line(1, proteinPowder), line(2, lentils, grams = 200.0))
+        val highProtein = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_PROTEIN))
+        val lowered = RecipeThresholds().with(Threshold.PROTEIN, 25)!!
+
+        assertEquals(listOf("Shake"), run(recipes, lines, highProtein).titles())
+        assertEquals(
+            listOf("Linsen", "Shake"),
+            RecipeQuery.run(recipes, lines, ingredients, emptyMap(), highProtein, RecipeSort.TITLE, thresholds = lowered).titles(),
+        )
+    }
+
+    @Test
+    fun priceBand_fromThePricePerPortion() {
+        val priced = ingredients + (tofu.id to tofu.copy(price = Price(pricePerKg = 10.0, priceDate = LocalDate.of(2026, 1, 1))))
+        // 2 servings: 300 g tofu is 1,50 €, 500 g 2,50 €, 1 kg 5,00 € per portion; Reis has no price.
+        val recipes = listOf(recipe(1, "A"), recipe(2, "B"), recipe(3, "C"), recipe(4, "D"))
+        val lines = listOf(line(1, tofu, 300.0), line(2, tofu, 500.0), line(3, tofu, 1000.0), line(4, riceDry))
+
+        val items = RecipeQuery.run(recipes, lines, priced, emptyMap(), RecipeFilter(), RecipeSort.TITLE, today = LocalDate.of(2026, 6, 1))
+
+        assertEquals(listOf(PriceBand.LOW, PriceBand.MID, PriceBand.HIGH, null), items.map { it.priceBand })
+    }
+
+    @Test
+    fun hasLines_falseWithoutIngredients() {
+        val items = run(listOf(recipe(1, "Leer"), recipe(2, "Reis")), listOf(line(2, riceDry)))
+
+        assertEquals(listOf(false, true), items.map { it.hasLines })
+    }
+
+    @Test
     fun highlightAndDishFilter_findHighProteinSnacks() {
         val recipes = listOf(recipe(1, "Shake").copy(dish = Dish.SNACK), recipe(2, "Seitan"), recipe(3, "Apfel").copy(dish = Dish.SNACK))
         val lines = listOf(line(1, proteinPowder), line(2, proteinPowder), line(3, riceDry))
