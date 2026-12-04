@@ -704,7 +704,7 @@ internal fun PlannedCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                DateBadge(item.planned.plannedOn, selected)
+                DateBadge(item.planned.plannedOn, selected, planned = true)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         item.snapshot.title,
@@ -855,9 +855,12 @@ private fun HistoryRow(
     }
 }
 
-/** Day number over the abbreviated month in the device locale, e.g. "23" over "Okt"; a check in a circle while [selected]. */
+/**
+ * Day number over the abbreviated month in the device locale, e.g. "23" over "Okt"; a check in a circle while [selected].
+ * A [planned] day is filled in the dark primary green, so planned recipes stand out from the history.
+ */
 @Composable
-private fun DateBadge(date: LocalDate, selected: Boolean) {
+private fun DateBadge(date: LocalDate, selected: Boolean, planned: Boolean = false) {
     if (selected) {
         Box(
             Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
@@ -870,11 +873,14 @@ private fun DateBadge(date: LocalDate, selected: Boolean) {
     Column(
         Modifier
             .size(44.dp)
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp)),
+            .background(
+                if (planned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                RoundedCornerShape(12.dp),
+            ),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val color = MaterialTheme.colorScheme.onSecondaryContainer
+        val color = if (planned) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
         Text(
             date.dayOfMonth.toString(),
             style = MaterialTheme.typography.titleMedium.copy(lineHeight = 18.sp),
