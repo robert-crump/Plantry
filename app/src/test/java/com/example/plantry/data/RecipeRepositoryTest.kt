@@ -135,6 +135,17 @@ class RecipeRepositoryTest {
     }
 
     @Test
+    fun setSteps_parsesLines_blankClears() = runTest {
+        val id = repository.create(draft())
+
+        repository.setSteps(id, "1. Zwiebel würfeln \n\n  2) Anbraten\nAblöschen\n")
+        assertEquals(listOf("Zwiebel würfeln", "Anbraten", "Ablöschen"), repository.getRecipe(id)!!.steps)
+
+        repository.setSteps(id, " \n ")
+        assertEquals(emptyList<String>(), repository.getRecipe(id)!!.steps)
+    }
+
+    @Test
     fun update_keepsNotes() = runTest {
         val id = repository.create(draft())
         repository.setNotes(id, "Mehr Zitrone")
@@ -206,6 +217,10 @@ internal class FakeRecipeDao : RecipeDao {
 
     override suspend fun updateNotes(id: Long, notes: String) {
         recipes.value[id]?.let { recipes.value += id to it.copy(notes = notes) }
+    }
+
+    override suspend fun updateSteps(id: Long, steps: String) {
+        recipes.value[id]?.let { recipes.value += id to it.copy(steps = CookingSteps.Converter().fromText(steps)) }
     }
 
     override suspend fun deleteById(id: Long) {

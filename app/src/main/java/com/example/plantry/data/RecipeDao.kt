@@ -28,6 +28,10 @@ interface RecipeDao {
     @Query("UPDATE recipes SET notes = :notes WHERE id = :id")
     suspend fun updateNotes(id: Long, notes: String)
 
+    /** [steps] as stored, see [CookingSteps.text]; the converter only applies to the entity's field. */
+    @Query("UPDATE recipes SET steps = :steps WHERE id = :id")
+    suspend fun updateSteps(id: Long, steps: String)
+
     @Query("DELETE FROM recipes WHERE id = :id")
     suspend fun deleteById(id: Long)
 

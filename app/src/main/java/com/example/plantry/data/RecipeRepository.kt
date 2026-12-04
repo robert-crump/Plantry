@@ -90,6 +90,9 @@ class RecipeRepository(
     /** Replaces the recipe's [Recipe.notes], trimmed; blank text clears them. */
     suspend fun setNotes(id: Long, notes: String) = dao.updateNotes(id, notes.trim())
 
+    /** Replaces the recipe's [Recipe.steps] with [text], one step per line, see [CookingSteps.parse]; blank text clears them. */
+    suspend fun setSteps(id: Long, text: String) = dao.updateSteps(id, CookingSteps.text(CookingSteps.parse(text)))
+
     /** Deletes the recipe with its page photos; its lines and plans go with it, cook logs keep their entries. */
     suspend fun delete(id: Long) {
         dao.deleteById(id)

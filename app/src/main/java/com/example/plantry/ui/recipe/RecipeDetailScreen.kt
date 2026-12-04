@@ -76,6 +76,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.plantry.R
+import com.example.plantry.data.CookingSteps
 import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.Nutrient
 import com.example.plantry.data.MealPlan
@@ -185,6 +186,11 @@ class RecipeDetailViewModel(
         viewModelScope.launch { repository.setNotes(recipeId, notes) }
     }
 
+    /** Replaces the Zubereitung with [text], one step per line; blank text clears it. */
+    fun saveSteps(text: String) {
+        viewModelScope.launch { repository.setSteps(recipeId, text) }
+    }
+
     fun delete(onDeleted: () -> Unit) {
         viewModelScope.launch {
             repository.delete(recipeId)
@@ -219,6 +225,7 @@ fun RecipeDetailScreen(
     var choosingPhotoSource by rememberSaveable { mutableStateOf(false) }
     var showPrice by rememberSaveable { mutableStateOf(false) }
     var editNotes by rememberSaveable { mutableStateOf(false) }
+    var editSteps by rememberSaveable { mutableStateOf(false) }
     val photoRoll = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -292,7 +299,19 @@ fun RecipeDetailScreen(
                 onPriceClick = { showPrice = true },
             )
 
-            NotesCard(current.notes, onClick = { editNotes = true })
+            TappableCard(
+                R.string.recipe_section_notes,
+                hint = R.string.recipe_notes_hint,
+                editLabel = R.string.recipe_notes_edit,
+                isEmpty = current.notes.isEmpty(),
+                onClick = { editNotes = true },
+            ) {
+                Text(
+                    current.notes,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+            }
 
             DetailCard {
                 SectionTitle(R.string.recipe_section_lines)
@@ -307,11 +326,14 @@ fun RecipeDetailScreen(
                 IngredientList(detail.lines, onLineClick = { onIngredientClick(it.ingredientId) })
             }
 
-            if (current.steps.isNotEmpty()) {
-                DetailCard {
-                    SectionTitle(R.string.recipe_section_steps)
-                    StepList(current.steps)
-                }
+            TappableCard(
+                R.string.recipe_section_steps,
+                hint = R.string.recipe_steps_add_hint,
+                editLabel = R.string.recipe_steps_edit,
+                isEmpty = current.steps.isEmpty(),
+                onClick = { editSteps = true },
+            ) {
+                StepList(current.steps)
             }
 
             if (detail.lines.isNotEmpty()) {
@@ -377,13 +399,32 @@ fun RecipeDetailScreen(
         }
 
         if (editNotes) {
-            NotesDialog(
+            TextDialog(
+                R.string.recipe_section_notes,
                 saved = current.notes,
+                placeholder = R.string.recipe_notes_hint,
+                discardMessage = R.string.recipe_notes_discard_message,
+                lines = 4..12,
                 onSave = {
                     viewModel.saveNotes(it)
                     editNotes = false
                 },
                 onDismiss = { editNotes = false },
+            )
+        }
+
+        if (editSteps) {
+            TextDialog(
+                R.string.recipe_section_steps,
+                saved = CookingSteps.text(current.steps),
+                placeholder = R.string.recipe_steps_hint,
+                discardMessage = R.string.recipe_steps_discard_message,
+                lines = 6..16,
+                onSave = {
+                    viewModel.saveSteps(it)
+                    editSteps = false
+                },
+                onDismiss = { editSteps = false },
             )
         }
 
@@ -634,11 +675,11 @@ private fun IngredientList(lines: List<ShownLine>, onLineClick: (ShownLine) -> U
 @Composable
 private fun StepList(steps: List<String>) {
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         steps.forEachIndexed { index, step ->
-            Row(Modifier.padding(top = if (index == 0) 4.dp else 0.dp)) {
+            Row {
                 Text(
                     "${index + 1}.",
                     style = MaterialTheme.typography.bodyLarge,
@@ -651,9 +692,19 @@ private fun StepList(steps: List<String>) {
     }
 }
 
-/** The Notizen, always shown: the text as written, or a hint to add some; tapping opens the [NotesDialog]. */
+/**
+ * A section edited in place, such as the Notizen: always shown, with [content] or, while [isEmpty],
+ * the [hint] to add some; tapping anywhere on it calls [onClick], e.g. to open a [TextDialog].
+ */
 @Composable
-private fun NotesCard(notes: String, onClick: () -> Unit) {
+private fun TappableCard(
+    @StringRes title: Int,
+    @StringRes hint: Int,
+    @StringRes editLabel: Int,
+    isEmpty: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
         shape = RoundedCornerShape(16.dp),
@@ -662,12 +713,12 @@ private fun NotesCard(notes: String, onClick: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.recipe_notes_edit), onClick = onClick)
+                .clickable(onClickLabel = stringResource(editLabel), onClick = onClick)
                 .padding(bottom = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f)) { SectionTitle(R.string.recipe_section_notes) }
-                if (notes.isNotEmpty()) {
+                Box(Modifier.weight(1f)) { SectionTitle(title) }
+                if (!isEmpty) {
                     Icon(
                         Icons.Filled.Edit,
                         contentDescription = null,
@@ -676,30 +727,34 @@ private fun NotesCard(notes: String, onClick: () -> Unit) {
                     )
                 }
             }
-            if (notes.isEmpty()) {
+            if (isEmpty) {
                 Text(
-                    stringResource(R.string.recipe_notes_hint),
+                    stringResource(hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
             } else {
-                Text(
-                    notes,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                )
+                content()
             }
         }
     }
 }
 
 /**
- * Edits the Notizen, starting from [saved]. A tap outside does nothing; Back or Abbrechen asks
- * before dropping changed text.
+ * Edits a [TappableCard]'s text, starting from [saved], in a field of [lines] lines. A tap outside
+ * does nothing; Back or Abbrechen asks with [discardMessage] before dropping changed text.
  */
 @Composable
-private fun NotesDialog(saved: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun TextDialog(
+    @StringRes title: Int,
+    saved: String,
+    @StringRes placeholder: Int,
+    @StringRes discardMessage: Int,
+    lines: IntRange,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(saved, selection = TextRange(saved.length)))
     }
@@ -710,14 +765,14 @@ private fun NotesDialog(saved: String, onSave: (String) -> Unit, onDismiss: () -
         onDismissRequest = cancel,
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false),
         modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        title = { Text(stringResource(R.string.recipe_section_notes)) },
+        title = { Text(stringResource(title)) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.recipe_notes_hint)) },
-                minLines = 4,
-                maxLines = 12,
+                placeholder = { Text(stringResource(placeholder)) },
+                minLines = lines.first,
+                maxLines = lines.last,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -731,7 +786,7 @@ private fun NotesDialog(saved: String, onSave: (String) -> Unit, onDismiss: () -
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.recipe_discard_title)) },
-            text = { Text(stringResource(R.string.recipe_notes_discard_message)) },
+            text = { Text(stringResource(discardMessage)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false

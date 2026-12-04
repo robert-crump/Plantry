@@ -121,6 +121,9 @@
     <string name="recipe_notes_edit">Notizen bearbeiten</string>
     <string name="recipe_notes_discard_message">Deine Änderungen an den Notizen gehen verloren.</string>
     <string name="recipe_steps_hint">Ein Schritt pro Zeile</string>
+    <string name="recipe_steps_add_hint">Tippe hier, um Schritte hinzuzufügen</string>
+    <string name="recipe_steps_edit">Zubereitung bearbeiten</string>
+    <string name="recipe_steps_discard_message">Deine Änderungen an der Zubereitung gehen verloren.</string>
     <string name="recipe_steps_condense">Kürzen</string>
     <string name="recipe_steps_condensing">Claude kürzt die Zubereitung …</string>
     <string name="recipe_steps_condensed">Zubereitung gekürzt</string>
