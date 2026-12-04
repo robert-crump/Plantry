@@ -65,10 +65,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
@@ -300,7 +303,8 @@ fun RecipeDetailScreen(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f), priceBand = detail.priceBand, green = true)
+                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f), green = true)
+                    detail.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
                     CompactCookingTimeChip(current.totalTimeMinutes, Modifier.padding(start = 8.dp))
                 }
             }
@@ -574,14 +578,36 @@ internal fun CompactCookingTimeChip(totalMinutes: Int?, modifier: Modifier = Mod
         R.string.recipe_total_time_spoken,
         totalMinutes?.let { stringResource(R.string.recipe_minutes, it) } ?: stringResource(R.string.recipe_cooking_time_missing),
     )
-    TimerChip(
-        totalMinutes?.let { stringResource(R.string.recipe_minutes_compact, it) } ?: stringResource(R.string.recipe_minutes_compact_missing),
-        modifier.clearAndSetSemantics { contentDescription = spoken },
-    )
+    OutlinedInfoChip(modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        Icon(Icons.Outlined.Timer, contentDescription = null, Modifier.size(16.dp))
+        Text(
+            totalMinutes?.let { stringResource(R.string.recipe_minutes_compact, it) } ?: stringResource(R.string.recipe_minutes_compact_missing),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
 }
 
+/**
+ * The price band as the whole scale, e.g. "€€€" with the last € faded for €€, so it reads as 2 of 3
+ * and is as wide on every row. Shaped like [CompactCookingTimeChip], which it sits next to.
+ */
 @Composable
-private fun TimerChip(text: String, modifier: Modifier) {
+internal fun PriceBandChip(band: PriceBand, modifier: Modifier = Modifier) {
+    val spoken = stringResource(R.string.recipe_price_band, band.symbol)
+    val faded = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FADED_ALPHA)
+    val scale = buildAnnotatedString {
+        append(band.symbol)
+        withStyle(SpanStyle(color = faded)) { append(PriceBand.HIGH.symbol.drop(band.symbol.length)) }
+    }
+    OutlinedInfoChip(modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        Text(scale, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private const val FADED_ALPHA = 0.38f
+
+@Composable
+private fun OutlinedInfoChip(modifier: Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier,
         shape = MaterialTheme.shapes.small,
@@ -594,8 +620,7 @@ private fun TimerChip(text: String, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Icon(Icons.Outlined.Timer, contentDescription = null, Modifier.size(16.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium)
+            content()
         }
     }
 }

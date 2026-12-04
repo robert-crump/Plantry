@@ -491,7 +491,7 @@ private fun IngredientFilterDialog(
 
 /**
  * The name on up to two lines, then the [RecipeGlanceRow] (none without ingredients) with the
- * cooking time on the right; sorted by protein or carbs, that stat always shows. A third line
+ * price band and cooking time on the right; sorted by protein or carbs, that stat always shows. A third line
  * shows how many of the filter's ingredients the recipe uses (from two on) and, sorted by last
  * cooked, when.
  */
@@ -519,11 +519,11 @@ private fun RecipeRow(item: RecipeListItem, sort: RecipeSort, ingredientCount: I
                     item.highlights,
                     Modifier.weight(1f),
                     alsoShown = sort.shownStat,
-                    priceBand = item.priceBand,
                 )
             } else {
                 Spacer(Modifier.weight(1f))
             }
+            item.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
             CompactCookingTimeChip(item.recipe.totalTimeMinutes, Modifier.padding(start = 8.dp))
         }
         if (details.isNotEmpty()) {

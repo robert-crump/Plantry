@@ -19,12 +19,9 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.plantry.R
-import com.example.plantry.data.PriceBand
 import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeStats
 import com.example.plantry.ui.theme.highlightGreen
@@ -32,7 +29,7 @@ import com.example.plantry.ui.theme.highlightGreen
 /**
  * A recipe at a glance, per portion and rounded: the leaf with plant points, then only the "hero"
  * stats the recipe earns ([highlights]) in the order flame (kcal), [ProteinIcon] (protein),
- * croissant (carbs), grass (fibre), then the [priceBand], e.g. "🌱 7  💪 32g  🌾 12g  €€".
+ * croissant (carbs), grass (fibre), e.g. "🌱 7  💪 32g  🌾 12g".
  *
  * [alsoShown] shows one more stat even when it isn't a hero, e.g. the one the list is sorted by.
  * Neutral by default, for lists; with [green] (the recipe screen) the heroes are green and bold, and
@@ -44,7 +41,6 @@ fun RecipeGlanceRow(
     highlights: Set<RecipeHighlight>,
     modifier: Modifier = Modifier,
     alsoShown: RecipeHighlight? = null,
-    priceBand: PriceBand? = null,
     green: Boolean = false,
 ) {
     Row(
@@ -63,15 +59,6 @@ fun RecipeGlanceRow(
             if (highlight !in highlights && highlight != alsoShown) return@forEach
             val value = highlight.value(stats) ?: return@forEach
             Stat(highlight, stringResource(highlight.nutrientName), value, hero = green && highlight in highlights, highlights)
-        }
-        if (priceBand != null) {
-            val description = stringResource(R.string.recipe_price_band, priceBand.symbol)
-            Text(
-                priceBand.symbol,
-                style = MaterialTheme.typography.bodySmall,
-                softWrap = false,
-                modifier = Modifier.semantics { contentDescription = description },
-            )
         }
     }
 }
