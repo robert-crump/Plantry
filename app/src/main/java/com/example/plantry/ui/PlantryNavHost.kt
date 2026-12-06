@@ -70,6 +70,7 @@ import com.example.plantry.ui.cooklog.RecipeSearchMode
 import com.example.plantry.ui.cooklog.RecipeSearchScreen
 import com.example.plantry.ui.cooklog.RecipeSearchViewModel
 import com.example.plantry.ui.discover.DiscoverScreen
+import com.example.plantry.ui.discover.DiscoverViewModel
 import com.example.plantry.ui.ingredient.IngredientDetailScreen
 import com.example.plantry.ui.ingredient.IngredientDetailViewModel
 import com.example.plantry.ui.ingredient.IngredientListScreen
@@ -459,7 +460,27 @@ fun PlantryNavHost(
                     )
                 }
                 composable<DiscoverRoute> {
-                    DiscoverScreen(onPlanWeek = { navController.navigate(WeekPlanRoute) })
+                    DiscoverScreen(
+                        viewModel = viewModel {
+                            DiscoverViewModel(
+                                recipeRepository,
+                                ingredientRepository,
+                                cookLogRepository,
+                                app.mealPlan,
+                                settingsRepository.settings,
+                                app.recipePhotoRepository,
+                            )
+                        },
+                        onPlanWeek = { navController.navigate(WeekPlanRoute) },
+                        onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
+                        onOpenRecipes = {
+                            navController.navigate(TopLevelDestination.RECIPES.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                    )
                 }
                 composable<StatsRoute> { entry ->
                     StatsScreen(

@@ -505,6 +505,12 @@
     <string name="nav_cooking">Speiseplan</string>
     <string name="nav_discover">Entdecken</string>
     <string name="discover_plan_week_summary">Hauptgerichte für die Woche aussuchen und auf die Tage verteilen</string>
+    <string name="discover_more_plants_title">Mehr Pflanzen diese Woche</string>
+    <string name="discover_more_plants_empty">Für diese Woche bringt kein Hauptgericht neue Pflanzen</string>
+    <string name="discover_no_main_dishes">Noch keine Hauptgerichte. Lege welche unter Rezepte an, dann zeigt Entdecken hier, welche der Woche neue Pflanzen bringen.</string>
+    <string name="discover_to_recipes">Zu den Rezepten</string>
+    <string name="discover_new_plant_points">%1$s neue Pflanzenpunkte für diese Woche</string>
+    <string name="discover_more_plant_names">+%1$d</string>
     <string name="nav_recipes">Rezepte</string>
 
     <!-- Settings -->

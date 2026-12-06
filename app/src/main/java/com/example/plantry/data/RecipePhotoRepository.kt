@@ -20,6 +20,9 @@ class RecipePhotoRepository(private val store: PhotoStore) {
 
     suspend fun get(recipeId: Long): List<ByteArray> = withContext(Dispatchers.IO) { store.list(recipeId) }
 
+    /** The first page only, for a preview; null without photos. */
+    suspend fun first(recipeId: Long): ByteArray? = withContext(Dispatchers.IO) { store.first(recipeId) }
+
     /** Appends [bytes] as the last page. */
     suspend fun add(recipeId: Long, bytes: ByteArray) {
         withContext(Dispatchers.IO) { store.add(recipeId, bytes) }

@@ -8,6 +8,9 @@ interface PhotoStore {
     fun replaceAll(photos: Photos)
     fun list(recipeId: Long): List<ByteArray>
 
+    /** The recipe's first page, null without photos. */
+    fun first(recipeId: Long): ByteArray? = list(recipeId).firstOrNull()
+
     /** Appends [bytes] as the recipe's last page. */
     fun add(recipeId: Long, bytes: ByteArray)
 
@@ -36,6 +39,8 @@ class FilePhotoStore(private val dir: File) : PhotoStore {
     }
 
     override fun list(recipeId: Long): List<ByteArray> = pages(recipeId).map { it.second.readBytes() }
+
+    override fun first(recipeId: Long): ByteArray? = pages(recipeId).firstOrNull()?.second?.readBytes()
 
     override fun add(recipeId: Long, bytes: ByteArray) {
         dir.mkdirs()
