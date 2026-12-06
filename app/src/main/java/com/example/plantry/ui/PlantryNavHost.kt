@@ -449,7 +449,11 @@ fun PlantryNavHost(
                                 app.mealPlan,
                                 recipeRepository,
                                 ingredientRepository,
+                                cookLogRepository,
                                 settingsRepository.settings,
+                                // The week Entdecken shows, read once: the planner has no toggle of its own.
+                                nextWeek = navController.getBackStackEntry<DiscoverRoute>()
+                                    .savedStateHandle.get<Boolean>(DiscoverViewModel.NEXT_WEEK) ?: false,
                             )
                         },
                         onBack = { navController.popBackStack() },

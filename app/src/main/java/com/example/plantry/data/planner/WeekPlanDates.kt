@@ -1,27 +1,38 @@
 package com.example.plantry.data.planner
 
-import java.time.DayOfWeek
+import com.example.plantry.data.weekStart
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 
-/** The days the week planner plans for: from [today] through the Sunday of next week. */
+/**
+ * The days the week planner plans for. With "Nächste Woche" ([nextWeek]) it offers today through
+ * next Sunday and fills next Monday to Sunday; with "Diese Woche" it offers and fills today through
+ * this Sunday.
+ */
 object WeekPlanDates {
 
-    fun range(today: LocalDate): ClosedRange<LocalDate> = today..nextMonday(today).plusDays(6)
+    /** The Monday of the week the planner plans: this week's, or next week's with [nextWeek]. */
+    fun monday(today: LocalDate, nextWeek: Boolean): LocalDate = weekStart(today).let { if (nextWeek) it.plusWeeks(1) else it }
+
+    fun range(today: LocalDate, nextWeek: Boolean): ClosedRange<LocalDate> = today..sunday(today, nextWeek)
 
     /**
-     * A day for each of [count] recipes, in order: from next Monday on, each the next day without a
-     * planned main dish ([taken]). Once next week has no free day left, the rest go round next
-     * week again, Monday first, so two share a day.
+     * A day for each of [count] recipes, in order: from the week's first day ([days]) on, each the
+     * next day without a main dish planned or cooked ([taken]). Once the week has no free day left,
+     * the rest go round its days again, the first one first, so two share a day.
      */
-    fun defaults(today: LocalDate, count: Int, taken: Set<LocalDate>): List<LocalDate> {
-        val monday = nextMonday(today)
-        val nextWeek = (0L..6L).map { monday.plusDays(it) }
-        val free = nextWeek.filter { it !in taken }
+    fun defaults(today: LocalDate, count: Int, taken: Set<LocalDate>, nextWeek: Boolean): List<LocalDate> {
+        val week = days(today, nextWeek)
+        val free = week.filter { it !in taken }
         return List(count) { index ->
-            if (index < free.size) free[index] else nextWeek[(index - free.size) % nextWeek.size]
+            if (index < free.size) free[index] else week[(index - free.size) % week.size]
         }
     }
 
-    private fun nextMonday(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+    /** The days [defaults] fills: next Monday to Sunday, or today to this Sunday. */
+    fun days(today: LocalDate, nextWeek: Boolean): List<LocalDate> {
+        val first = if (nextWeek) monday(today, true) else today
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { it <= sunday(today, nextWeek) }.toList()
+    }
+
+    private fun sunday(today: LocalDate, nextWeek: Boolean): LocalDate = monday(today, nextWeek).plusDays(6)
 }

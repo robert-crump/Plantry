@@ -135,8 +135,8 @@ class DiscoverViewModel(
 }
 
 /**
- * The Entdecken tab: the "Woche planen" card ([onPlanWeek] opens the week planner) and below it the
- * main dishes that bring this or next week the most new plants; a tap opens the recipe ([onRecipeClick]).
+ * The Entdecken tab: the "Diese/Nächste Woche planen" card ([onPlanWeek] opens the week planner for the
+ * chosen week) and below it the main dishes that bring this or next week the most new plants; a tap opens the recipe ([onRecipeClick]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,14 +152,14 @@ fun DiscoverScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            PlanWeekCard(onPlanWeek, Modifier.padding(horizontal = 16.dp))
+            PlanWeekCard(nextWeek = state?.nextWeek ?: false, onPlanWeek, Modifier.padding(horizontal = 16.dp))
             state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel::photo, onRecipeClick, onOpenRecipes) }
         }
     }
 }
 
 @Composable
-private fun PlanWeekCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlanWeekCard(nextWeek: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(16.dp),
@@ -168,7 +168,7 @@ private fun PlanWeekCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Icon(Icons.Filled.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.week_plan_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (nextWeek) R.string.week_plan_title_next else R.string.week_plan_title_this), style = MaterialTheme.typography.titleMedium)
                 Text(
                     stringResource(R.string.discover_plan_week_summary),
                     style = MaterialTheme.typography.bodyMedium,

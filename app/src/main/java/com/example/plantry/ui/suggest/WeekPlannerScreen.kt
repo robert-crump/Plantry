@@ -46,6 +46,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.plantry.R
+import com.example.plantry.data.CookLogRepository
 import com.example.plantry.data.Dish
 import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.MealPlan
@@ -54,6 +55,8 @@ import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.planner.RecipeSuggester
 import com.example.plantry.data.planner.SuggestionRounds
 import com.example.plantry.data.planner.WeekPlanDates
+import com.example.plantry.data.planner.WeekPlants
+import com.example.plantry.data.planner.plantPointsGoalReachedWith
 import com.example.plantry.data.settings.Settings
 import com.example.plantry.ui.cooklog.PlanDayPickerDialog
 import com.example.plantry.ui.currentLocale
@@ -72,28 +75,39 @@ import java.time.format.DateTimeFormatter
 
 /**
  * The week planner as it stands: the suggested [cards] with the [ticked] ones, and once "Weiter" was
- * tapped ([choosingDates]) a day for each ticked one in [dates].
+ * tapped ([choosingDates]) a day for each ticked one in [dates]. [expectedPoints] are the planned
+ * week's plant points, cooked and planned, when the cards were last drawn (see [WeekPlants.expectedPoints]).
  */
 data class WeekPlan(
     val cards: List<SuggestionCard> = emptyList(),
     val ticked: Set<Long> = emptySet(),
     val choosingDates: Boolean = false,
     val dates: Map<Long, LocalDate> = emptyMap(),
+    val expectedPoints: Double = 0.0,
 ) {
     /** The ticked cards in the order they are shown. */
     val chosen: List<SuggestionCard> get() = cards.filter { it.recipeId in ticked }
+
+    /** Whether [card] would take the planned week to the plant-points goal, as on Vorschlag. */
+    fun reachesGoal(card: SuggestionCard): Boolean = plantPointsGoalReachedWith(expectedPoints, card.newPlantPoints)
 }
 
+/**
+ * Plans this week or, with [nextWeek], the next: Entdecken's choice when the planner was opened. The
+ * suggestions and their plant points are weighed against that week, and the days are filled in it.
+ */
 class WeekPlannerViewModel(
     private val suggester: RecipeSuggester,
     private val mealPlan: MealPlan,
     private val recipeRepository: RecipeRepository,
     private val ingredientRepository: IngredientRepository,
+    private val cookLogRepository: CookLogRepository,
     settings: StateFlow<Settings>,
+    val nextWeek: Boolean,
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val rounds = SuggestionRounds(count = COUNT) { count, exclude ->
-        suggester.suggest(clock(), count, exclude, POOL_SIZE)
+        suggester.suggest(clock(), count, exclude, POOL_SIZE, monday())
     }
     private var loading: Job? = null
 
@@ -123,8 +137,13 @@ class WeekPlannerViewModel(
             val recipes = recipeRepository.observeRecipes().first().associateBy { it.id }
             val lines = recipeRepository.observeAllLines().first()
             val book = ingredientRepository.observeBook().first()
-            val fresh = ids.mapNotNull { id -> recipes[id]?.let { SuggestionCard.of(it, lines, book.byId, book.contents) } }
-            _plan.value = current.copy(cards = replaceUnticked(current.cards, current.ticked, fresh))
+            val week = suggester.week(monday())
+            val fresh = ids.mapNotNull { id -> recipes[id]?.let { SuggestionCard.of(it, lines, book.byId, book.contents, week) } }
+            // The ticked cards keep the "+N" they were drawn with; nothing is worked out again on ticking.
+            _plan.value = current.copy(
+                cards = replaceUnticked(current.cards, current.ticked, fresh),
+                expectedPoints = week.expectedPoints,
+            )
         }
     }
 
@@ -138,9 +157,11 @@ class WeekPlannerViewModel(
         viewModelScope.launch {
             val today = clock()
             val mains = recipeRepository.observeRecipes().first().filter { it.dish == Dish.MAIN }.mapTo(mutableSetOf()) { it.id }
-            val taken = mealPlan.observe().first().filter { it.recipeId in mains }.mapTo(mutableSetOf()) { it.plannedOn }
+            val planned = mealPlan.observe().first().filter { it.recipeId in mains }.map { it.plannedOn }
+            // Cooked counts too, so this week's planner doesn't fill tonight once dinner is logged.
+            val cooked = cookLogRepository.observeHistory().first().filter { it.recipeId in mains }.map { it.cookedOn }
             val chosen = plan.chosen
-            val days = WeekPlanDates.defaults(today, chosen.size, taken)
+            val days = WeekPlanDates.defaults(today, chosen.size, (planned + cooked).toSet(), nextWeek)
             _plan.value = plan.copy(choosingDates = true, dates = chosen.map { it.recipeId }.zip(days).toMap())
         }
     }
@@ -151,7 +172,9 @@ class WeekPlannerViewModel(
     fun setDate(recipeId: Long, date: LocalDate) = _plan.update { it?.copy(dates = it.dates + (recipeId to date)) }
 
     /** The days the planner offers, see [WeekPlanDates.range]. */
-    fun range(): ClosedRange<LocalDate> = WeekPlanDates.range(clock())
+    fun range(): ClosedRange<LocalDate> = WeekPlanDates.range(clock(), nextWeek)
+
+    private fun monday(): LocalDate = WeekPlanDates.monday(clock(), nextWeek)
 
     companion object {
         /** How many suggestions show at once. */
@@ -176,12 +199,14 @@ class WeekPlannerViewModel(
 }
 
 /**
- * "Woche planen" in two steps. First up to eight suggested main dishes with tick circles, each with
- * its plant points among its stats; at the bottom, "Neue Vorschläge" replaces the ones not ticked, and
- * "Weiter" (once at least one is ticked) goes on to the days. There each ticked recipe has a day chip, pre-filled from
- * next Monday on; tapping it picks another day from today through next Sunday. "Speichern" hands the
- * recipes and days to [onSave]. Tapping a card opens the recipe ([onRecipeClick]); back from the days
- * returns to the suggestions with their ticks.
+ * "Diese Woche planen" or "Nächste Woche planen" ([WeekPlannerViewModel.nextWeek]) in two steps. First
+ * up to eight suggested main dishes with tick circles, each with the plant points it would add to that
+ * week ("+N", green when it would reach the goal); at the bottom, "Neue Vorschläge" replaces the ones
+ * not ticked, and "Weiter" (once at least one is ticked) goes on to the days. There each ticked recipe
+ * has a day chip, pre-filled from next Monday on, or from today for this week; tapping it picks another
+ * day from today through that week's Sunday. "Speichern" hands the recipes and days to [onSave].
+ * Tapping a card opens the recipe ([onRecipeClick]); back from the days returns to the suggestions
+ * with their ticks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,7 +224,14 @@ fun WeekPlannerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (choosingDates) R.string.week_plan_dates_title else R.string.week_plan_title)) },
+                title = {
+                    val title = when {
+                        choosingDates -> R.string.week_plan_dates_title
+                        viewModel.nextWeek -> R.string.week_plan_title_next
+                        else -> R.string.week_plan_title_this
+                    }
+                    Text(stringResource(title))
+                },
                 navigationIcon = {
                     IconButton(onClick = if (choosingDates) viewModel::backToSuggestions else onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
@@ -255,6 +287,7 @@ fun WeekPlannerScreen(
                         thresholds,
                         onClick = { onRecipeClick(card.recipeId) },
                         leading = { TickCircle(card.recipeId in current.ticked, onToggle = { viewModel.toggle(card.recipeId) }) },
+                        plantPoints = { NewPlantPointsScore(card, current.reachesGoal(card)) },
                     )
                 }
             }

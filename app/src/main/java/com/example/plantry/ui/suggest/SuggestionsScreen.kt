@@ -272,9 +272,9 @@ private fun PlanButton(onClick: () -> Unit) {
     }
 }
 
-/** The plant points [card] would add to this week, e.g. "+4", green when they [reachGoal]. */
+/** The plant points [card] would add to its week, e.g. "+4", green when they [reachGoal]. */
 @Composable
-private fun NewPlantPointsScore(card: SuggestionCard, reachGoal: Boolean) {
+internal fun NewPlantPointsScore(card: SuggestionCard, reachGoal: Boolean) {
     val points = card.newPlantPoints.roundToInt()
     PlantPointsScore(
         text = "+$points",
