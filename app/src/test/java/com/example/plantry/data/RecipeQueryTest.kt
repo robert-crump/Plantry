@@ -273,13 +273,13 @@ class RecipeQueryTest {
     }
 
     @Test
-    fun filterOfChips_oneDishAtATime() {
+    fun filterOfChips_severalDishesAtOnce() {
         val chips = ChipSelection<RecipeChip>()
             .toggle(RecipeChip.OfDish(Dish.MAIN))
             .toggle(RecipeChip.OfDish(Dish.SNACK))
 
-        assertEquals(listOf(RecipeChip.OfDish(Dish.SNACK)), chips.active)
-        assertEquals(Dish.SNACK, RecipeFilter.of(chips.active).dish)
+        assertEquals(listOf(RecipeChip.OfDish(Dish.MAIN), RecipeChip.OfDish(Dish.SNACK)), chips.active)
+        assertEquals(setOf(Dish.MAIN, Dish.SNACK), RecipeFilter.of(chips.active).dishes)
     }
 
     @Test
@@ -290,9 +290,20 @@ class RecipeQueryTest {
             recipe(3, "Porridge").copy(dish = Dish.BREAKFAST),
         )
 
-        assertEquals(listOf("Skyr mit Banane"), run(recipes, filter = RecipeFilter(dish = Dish.SNACK)).titles())
-        assertEquals(listOf("Dal"), run(recipes, filter = RecipeFilter(dish = Dish.MAIN)).titles())
-        assertEquals(listOf("Porridge"), run(recipes, filter = RecipeFilter(dish = Dish.BREAKFAST)).titles())
+        assertEquals(listOf("Skyr mit Banane"), run(recipes, filter = RecipeFilter(dishes = setOf(Dish.SNACK))).titles())
+        assertEquals(listOf("Dal"), run(recipes, filter = RecipeFilter(dishes = setOf(Dish.MAIN))).titles())
+        assertEquals(listOf("Porridge"), run(recipes, filter = RecipeFilter(dishes = setOf(Dish.BREAKFAST))).titles())
+    }
+
+    @Test
+    fun dishFilter_severalDishesShowEitherOne() {
+        val recipes = listOf(
+            recipe(1, "Dal"),
+            recipe(2, "Skyr mit Banane").copy(dish = Dish.SNACK),
+            recipe(3, "Porridge").copy(dish = Dish.BREAKFAST),
+        )
+
+        assertEquals(listOf("Dal", "Skyr mit Banane"), run(recipes, filter = RecipeFilter(dishes = setOf(Dish.MAIN, Dish.SNACK))).titles())
     }
 
     @Test
@@ -410,7 +421,7 @@ class RecipeQueryTest {
 
         assertEquals(RecipeFilter(title = "porridge"), RecipeFilter.of(chips, search = "porridge"))
         assertEquals(RecipeFilter(), RecipeFilter.of(chips, search = ""))
-        assertEquals(RecipeFilter(maxTotalMinutes = 30, dish = Dish.MAIN), RecipeFilter.of(chips))
+        assertEquals(RecipeFilter(maxTotalMinutes = 30, dishes = setOf(Dish.MAIN)), RecipeFilter.of(chips))
     }
 
     @Test

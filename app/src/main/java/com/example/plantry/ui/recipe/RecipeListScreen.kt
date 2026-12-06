@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
@@ -22,22 +20,18 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FilterAlt as OutlinedFilterAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +52,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,7 +64,6 @@ import com.example.plantry.data.CookLogRepository
 import com.example.plantry.data.Dish
 import com.example.plantry.data.Ingredient
 import com.example.plantry.data.IngredientRepository
-import com.example.plantry.data.IngredientSuggestions
 import com.example.plantry.data.PlanOrigin
 import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.MealPlan
@@ -118,6 +110,8 @@ data class RecipeListUiState(
     val filter: RecipeFilter,
     /** The chips that are on, in the order they were switched on; deleted ingredients left out. */
     val activeChips: List<RecipeChip>,
+    /** Whether the chips differ from those the list opened with, which "Zurücksetzen" brings back. */
+    val canReset: Boolean,
     val sort: RecipeSort,
     /** The ingredients the filter offers: all of them, A–Z. */
     val choosableIngredients: List<Ingredient>,
@@ -141,10 +135,11 @@ class RecipeListViewModel(
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
-    /** Null until the defaults are known; they are set once, later only taps change the chips. */
-    private val chips = MutableStateFlow(
-        initialIngredientId?.let { ChipSelection(listOf<RecipeChip>(RecipeChip.WithIngredient(it))) },
-    )
+    /** The chips the list opens with; null until the defaults are known. */
+    private val opening = MutableStateFlow(initialIngredientId?.let { listOf<RecipeChip>(RecipeChip.WithIngredient(it)) })
+
+    /** Null until the defaults are known; they are set once, later only taps and reset change the chips. */
+    private val chips = MutableStateFlow(opening.value?.let(::ChipSelection))
     private val sort = MutableStateFlow(RecipeSort.TITLE)
     private val search = MutableStateFlow<String?>(null)
 
@@ -154,8 +149,9 @@ class RecipeListViewModel(
         recipeRepository.observeAllLines(),
         ingredientRepository.observeBook(),
         combine(cookLogRepository.observeLastCooked(), settings, ::Pair),
-        combine(chips.filterNotNull(), sort, search, ::Triple),
-    ) { recipes, lines, book, (lastCooked, settings), (chips, sort, search) ->
+        combine(combine(chips.filterNotNull(), opening.filterNotNull(), ::Pair), sort, search, ::Triple),
+    ) { recipes, lines, book, (lastCooked, settings), (chipsAndOpening, sort, search) ->
+        val (chips, opening) = chipsAndOpening
         val ingredients = book.ingredients
         val contents = book.contents
         val byId = book.byId
@@ -166,6 +162,7 @@ class RecipeListViewModel(
             recipeCount = recipes.size,
             filter = filter,
             activeChips = active,
+            canReset = chips.active.toSet() != opening.toSet(),
             sort = sort,
             choosableIngredients = ingredients.sortedBy { it.name.lowercase() },
             ingredientNames = ingredients.associate { it.id to it.name },
@@ -181,12 +178,19 @@ class RecipeListViewModel(
         if (chips.value == null) {
             viewModelScope.launch {
                 val recipes = recipeRepository.observeRecipes().first()
-                chips.update { it ?: ChipSelection(RecipeChip.defaults(recipes)) }
+                val defaults = RecipeChip.defaults(recipes)
+                opening.update { it ?: defaults }
+                chips.update { it ?: ChipSelection(defaults) }
             }
         }
     }
 
     fun toggleChip(chip: RecipeChip) = chips.update { it?.toggle(chip) }
+
+    /** Back to the chips the list opened with. */
+    fun resetChips() {
+        opening.value?.let { chips.value = ChipSelection(it) }
+    }
 
     fun openSearch() {
         search.update { it ?: "" }
@@ -261,7 +265,7 @@ fun RecipeListScreen(
     var sortPicks by rememberSaveable { mutableIntStateOf(0) }
     val fab = rememberFabVisibility()
     ScrollToTopOnChange(listState, listOf(sortPicks, state?.sort, state?.filter)) { fab.visible = true }
-    var pickIngredients by rememberSaveable { mutableStateOf(false) }
+    var filterOpen by rememberSaveable { mutableStateOf(false) }
     val search = state?.search
     val searchFocus = remember { FocusRequester() }
     // Only tapping the search icon opens the keyboard, not coming back to an open search.
@@ -303,7 +307,7 @@ fun RecipeListScreen(
                                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.recipe_search))
                                     }
                                 }
-                                IngredientFilterButton(it.filter.ingredientIds.size) { pickIngredients = true }
+                                FilterButton(it.activeChips.size) { filterOpen = true }
                             } else if (search.isNotEmpty()) {
                                 IconButton(onClick = { viewModel.setSearch(""); searchFocus.requestFocus() }) {
                                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.recipe_search_clear))
@@ -360,21 +364,16 @@ fun RecipeListScreen(
                 }
             }
             FabScrim(fabMenuOpen, onDismiss = { fabMenuOpen = false }, Modifier.padding(padding))
-            if (pickIngredients) {
-                IngredientFilterDialog(
-                    ingredients = current.choosableIngredients,
-                    selected = current.filter.ingredientIds,
-                    onToggle = { viewModel.toggleChip(RecipeChip.WithIngredient(it)) },
-                    onDismiss = { pickIngredients = false },
-                )
+            if (filterOpen) {
+                RecipeFilterSheet(current, viewModel::toggleChip, viewModel::resetChips, onDismiss = { filterOpen = false })
             }
         }
     }
 }
 
-/** Opens the ingredient filter; filled with a count badge while ingredients are chosen. */
+/** Opens the filter sheet; filled with a badge counting every filter that is on. */
 @Composable
-private fun IngredientFilterButton(chosen: Int, onClick: () -> Unit) {
+private fun FilterButton(chosen: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         BadgedBox(badge = { if (chosen > 0) Badge { Text("$chosen") } }) {
             Icon(
@@ -386,9 +385,9 @@ private fun IngredientFilterButton(chosen: Int, onClick: () -> Unit) {
 }
 
 /**
- * Dishes, the two times and the nutrients, each chip in a fixed place, then the chosen
- * ingredients; under them "256 Rezepte" or "54/256 Rezepte". While searching only the number of
- * matches, since the chips don't apply.
+ * The filters that are on, in the order they were switched on, one tap switching one off; under
+ * them "256 Rezepte" or "54/256 Rezepte". While searching only the number of matches, since the
+ * filters don't apply.
  */
 @Composable
 private fun FilterBar(state: RecipeListUiState, onToggle: (RecipeChip) -> Unit) {
@@ -397,32 +396,14 @@ private fun FilterBar(state: RecipeListUiState, onToggle: (RecipeChip) -> Unit) 
         return
     }
     val active = state.activeChips
-    val ingredients = active.filterIsInstance<RecipeChip.WithIngredient>()
-    val rows = listOfNotNull<FilterRow>(
-        {
-            RecipeChip.DISHES.forEach { chip -> ToggleChip(stringResource(chip.dish.label), chip in active) { onToggle(chip) } }
-        },
-        {
-            ToggleChip(stringResource(R.string.recipe_filter_easy), RecipeChip.EASY in active) { onToggle(RecipeChip.EASY) }
-            ToggleChip(stringResource(R.string.recipe_filter_quick), RecipeChip.QUICK in active) { onToggle(RecipeChip.QUICK) }
-        },
-        {
-            RecipeChip.HIGHLIGHTS.forEach { chip ->
-                ToggleChip(stringResource(chip.highlight.label), chip in active) { onToggle(chip) }
-            }
-        },
-        if (ingredients.isEmpty()) {
-            null
-        } else {
-            {
-                ingredients.forEach { chip ->
-                    ToggleChip(state.ingredientNames[chip.ingredientId].orEmpty(), selected = true) { onToggle(chip) }
-                }
-            }
-        },
-    )
     Column(Modifier.padding(top = 4.dp)) {
-        FilterRows(rows)
+        if (active.isNotEmpty()) {
+            FilterRows(
+                listOf<FilterRow> {
+                    active.forEach { chip -> ToggleChip(chip.label(state.ingredientNames), selected = true) { onToggle(chip) } }
+                },
+            )
+        }
         CountLine(
             if (active.isNotEmpty()) {
                 pluralStringResource(R.plurals.recipes_count_filtered, state.recipeCount, state.items.size, state.recipeCount)
@@ -440,52 +421,6 @@ private fun CountLine(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun IngredientFilterDialog(
-    ingredients: List<Ingredient>,
-    selected: Set<Long>,
-    onToggle: (Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = if (query.isBlank()) ingredients else IngredientSuggestions.match(query, ingredients, limit = Int.MAX_VALUE)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recipe_filter_ingredients_title)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.recipe_filter_ingredients_search)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (shown.isEmpty()) {
-                    Text(
-                        stringResource(R.string.recipe_filter_ingredients_none),
-                        Modifier.padding(top = 16.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
-                    items(shown, key = { it.id }) { ingredient ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onToggle(ingredient.id) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = ingredient.id in selected, onCheckedChange = { onToggle(ingredient.id) })
-                            Text(ingredient.name)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.recipe_filter_done)) } },
     )
 }
 

@@ -27,7 +27,7 @@ enum class RecipeSort {
     LAST_COOKED,
 }
 
-/** The recipe list's filter chips: any number of ingredients and highlights, the two times and at most one dish. */
+/** The recipe list's filter chips: any number of ingredients, highlights and dishes, and the two times. */
 sealed interface RecipeChip : FilterChoice {
 
     data class WithIngredient(val ingredientId: Long) : RecipeChip {
@@ -49,8 +49,9 @@ sealed interface RecipeChip : FilterChoice {
         override val group: Any? get() = null
     }
 
+    /** Several dishes show recipes of any of them. */
     data class OfDish(val dish: Dish) : RecipeChip {
-        override val group: Any get() = OfDish::class
+        override val group: Any? get() = null
     }
 
     companion object {
@@ -81,7 +82,8 @@ data class RecipeFilter(
     val ingredientIds: Set<Long> = emptySet(),
     val maxTotalMinutes: Int? = null,
     val maxActiveMinutes: Int? = null,
-    val dish: Dish? = null,
+    /** Recipes must be one of these; empty for any dish. */
+    val dishes: Set<Dish> = emptySet(),
     /** Recipes must have all of these. */
     val highlights: Set<RecipeHighlight> = emptySet(),
     /** Words the title must all contain, see [RecipeQuery.titleMatches]; blank for any title. */
@@ -96,7 +98,7 @@ data class RecipeFilter(
             ingredientIds = chips.filterIsInstance<RecipeChip.WithIngredient>().mapTo(LinkedHashSet()) { it.ingredientId },
             maxTotalMinutes = chips.filterIsInstance<RecipeChip.MaxTotalTime>().firstOrNull()?.minutes,
             maxActiveMinutes = chips.filterIsInstance<RecipeChip.MaxActiveTime>().firstOrNull()?.minutes,
-            dish = chips.filterIsInstance<RecipeChip.OfDish>().firstOrNull()?.dish,
+            dishes = chips.filterIsInstance<RecipeChip.OfDish>().mapTo(mutableSetOf()) { it.dish },
             highlights = chips.filterIsInstance<RecipeChip.WithHighlight>().mapTo(mutableSetOf()) { it.highlight },
         )
     }
@@ -149,7 +151,7 @@ object RecipeQuery {
             // A recipe without a time is never filtered out: it may well be quick.
             .filter { recipe -> atMost(recipe.totalTimeMinutes, filter.maxTotalMinutes) }
             .filter { recipe -> atMost(recipe.activeTimeMinutes, filter.maxActiveMinutes) }
-            .filter { recipe -> filter.dish == null || recipe.dish == filter.dish }
+            .filter { recipe -> filter.dishes.isEmpty() || recipe.dish in filter.dishes }
             .filter { recipe -> titleMatches(recipe.title, filter.title) }
             .map { recipe ->
                 item(recipe, linesByRecipe[recipe.id].orEmpty(), ingredients, contents, lastCooked, wanted, thresholds, today)

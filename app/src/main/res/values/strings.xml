@@ -77,13 +77,22 @@
     <string name="recipe_sort_carbs">Kohlenhydrate je Portion</string>
     <string name="recipe_sort_plant_points">Pflanzenpunkte</string>
     <string name="recipe_sort_last_cooked">Am längsten nicht gekocht</string>
-    <string name="recipe_filter_ingredients">Nach Zutaten filtern</string>
+    <string name="recipe_filter_ingredients">Filtern</string>
+    <string name="recipe_filter_title">Filter</string>
+    <string name="recipe_filter_reset">Zurücksetzen</string>
+    <string name="recipe_filter_section_dish">Art</string>
+    <string name="recipe_filter_section_time">Zeit</string>
+    <string name="recipe_filter_section_highlights">Highlights</string>
+    <string name="recipe_filter_section_ingredients">Zutaten</string>
+    <plurals name="recipe_filter_show">
+        <item quantity="one">%d Rezept anzeigen</item>
+        <item quantity="other">%d Rezepte anzeigen</item>
+    </plurals>
     <string name="recipe_filter_ingredients_title">Was soll rein?</string>
     <string name="recipe_filter_ingredients_search">Zutat suchen</string>
     <string name="recipe_filter_ingredients_none">Keine Zutat gefunden.</string>
     <string name="recipe_filter_quick">Schnell fertig</string>
     <string name="recipe_filter_easy">Schnell zubereitet</string>
-    <string name="recipe_filter_done">Fertig</string>
     <string name="recipe_filter_no_match">Kein Rezept passt zum Filter.</string>
     <plurals name="recipe_list_matched">
         <item quantity="one">%1$d von %2$d Zutat</item>
