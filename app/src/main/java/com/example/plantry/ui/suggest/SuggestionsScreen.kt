@@ -48,6 +48,7 @@ import com.example.plantry.data.RecipeLine
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.RecipeThresholds
+import com.example.plantry.data.weekStart
 import com.example.plantry.data.planner.RecipeSuggester
 import com.example.plantry.data.planner.SuggestionRounds
 import com.example.plantry.data.planner.WeekPlants
@@ -100,11 +101,17 @@ data class SuggestionCard(
 
 /**
  * One round of the suggestions screen: the main dishes and, at times, the plant-points boost below
- * them, with this week's plant points as they were when the round was drawn.
+ * them, with this week's plant points as they were when the round was drawn: [weekPoints] those
+ * cooked, [expectedPoints] with the planned meals too (see [WeekPlants.expectedPoints]).
  */
-data class Suggestions(val cards: List<SuggestionCard>, val boost: SuggestionCard? = null, val weekPoints: Double = 0.0) {
-    /** Whether [card] would take this week to the plant-points goal. */
-    fun reachesGoal(card: SuggestionCard): Boolean = plantPointsGoalReachedWith(weekPoints, card.newPlantPoints)
+data class Suggestions(
+    val cards: List<SuggestionCard>,
+    val boost: SuggestionCard? = null,
+    val weekPoints: Double = 0.0,
+    val expectedPoints: Double = weekPoints,
+) {
+    /** Whether [card] would take this week, its planned meals included, to the plant-points goal. */
+    fun reachesGoal(card: SuggestionCard): Boolean = plantPointsGoalReachedWith(expectedPoints, card.newPlantPoints)
 }
 
 class SuggestionsViewModel(
@@ -149,9 +156,9 @@ class SuggestionsViewModel(
             val recipes = recipeRepository.observeRecipes().first().associateBy { it.id }
             val lines = recipeRepository.observeAllLines().first()
             val book = ingredientRepository.observeBook().first()
-            val week = suggester.week(clock())
+            val week = suggester.week(weekStart(clock()))
             fun card(id: Long) = recipes[id]?.let { SuggestionCard.of(it, lines, book.byId, book.contents, week) }
-            _suggestions.value = Suggestions(ids.mapNotNull(::card), boostId?.let(::card), week.points)
+            _suggestions.value = Suggestions(ids.mapNotNull(::card), boostId?.let(::card), week.points, week.expectedPoints)
         }
     }
 

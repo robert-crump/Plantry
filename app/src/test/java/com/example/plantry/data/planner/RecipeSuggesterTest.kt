@@ -113,4 +113,15 @@ class RecipeSuggesterTest {
         assertFalse(RecipeSuggester.boostWanted(thursday.plusDays(4), under))
         assertFalse(RecipeSuggester.boostWanted(thursday.plusDays(1), reached))
     }
+
+    @Test
+    fun boostWanted_notWhenThePlannedMealsReachTheGoal() {
+        val saturday = LocalDate.of(2026, 10, 17)
+        val ingredients = (1L..30L).associateWith { ingredient(it, "Zutat $it").copy(plantPoints = PlantPoints.ONE) }
+        val cooked = (1L..26L).map { CookLogPlant(ingredientId = it, name = "Zutat $it", plantPoints = 1.0) }
+
+        // 26 cooked; Sunday's planned meal brings 27–30.
+        assertTrue(RecipeSuggester.boostWanted(saturday, WeekPlants(cooked, ingredients, emptyMap())))
+        assertFalse(RecipeSuggester.boostWanted(saturday, WeekPlants(cooked, ingredients, emptyMap(), plannedPlants = (27L..30L).toSet())))
+    }
 }

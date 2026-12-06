@@ -39,6 +39,7 @@ import com.example.plantry.reminder.ReminderNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -99,6 +100,7 @@ class PlantryApplication : Application() {
             database.recipeDao(),
             database.ingredientDao(),
             database.cookLogDao(),
+            planned = { mealPlan.observe().first() },
             cooldownDays = { settingsRepository.settings.value.cooldownDays },
             proteinTarget = { settingsRepository.settings.value.thresholds.protein },
         )

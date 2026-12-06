@@ -6,11 +6,13 @@ import com.example.plantry.data.Dish
 import com.example.plantry.data.Ingredient
 import com.example.plantry.data.IngredientBook
 import com.example.plantry.data.IngredientDao
+import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeDao
 import com.example.plantry.data.RecipeLine
 import com.example.plantry.data.RecipeFacts
 import com.example.plantry.data.Threshold
+import com.example.plantry.data.weekStart
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -18,13 +20,15 @@ import kotlin.random.Random
 
 /**
  * Suggests recipes from the collection with [SuggestionRanker]: main dishes scored by cooldown, protein
- * and the plant points they add to this week, and the weekend's plant-points boost from breakfasts
- * and snacks.
+ * and the plant points they add to a week (its cooked and planned meals, see [WeekPlants.of]), and the
+ * weekend's plant-points boost from breakfasts and snacks.
  */
 class RecipeSuggester(
     private val recipeDao: RecipeDao,
     private val ingredientDao: IngredientDao,
     private val cookLogDao: CookLogDao,
+    /** What is on Geplant now, see [com.example.plantry.data.MealPlan.observe]. */
+    private val planned: suspend () -> List<PlannedRecipe>,
     /** Read on every suggestion, so a changed setting applies right away. */
     private val cooldownDays: () -> Int,
     /** The Protein-Power threshold, the main dishes' protein target; read like [cooldownDays]. */
@@ -33,17 +37,19 @@ class RecipeSuggester(
 ) {
     /**
      * Up to [count] distinct main-dish ids, none of them in [exclude], drawn from the best [poolSize];
-     * the week planner draws from more, as it shows more at once.
+     * the week planner draws from more, as it shows more at once. Their plant points are weighed
+     * against the week starting [monday], this week's unless given; the cooldown counts from [today].
      */
     suspend fun suggest(
         today: LocalDate,
         count: Int,
         exclude: Set<Long> = emptySet(),
         poolSize: Int = SuggestionRanker.DEFAULT_POOL_SIZE,
+        monday: LocalDate = weekStart(today),
     ): List<Long> {
-        val state = load(today)
+        val state = load(today, monday)
         val candidates = state.candidates(MAIN_DISHES)
-        return SuggestionRanker.mainDishes(cooldownDays(), candidates, state.week.goalReached, proteinTarget(), poolSize)
+        return SuggestionRanker.mainDishes(cooldownDays(), candidates, proteinTarget(), poolSize)
             .suggest(candidates, exclude, count, random)
     }
 
@@ -52,14 +58,14 @@ class RecipeSuggester(
      * to this week; none unless [boostWanted].
      */
     suspend fun boost(today: LocalDate, count: Int, exclude: Set<Long> = emptySet()): List<Long> {
-        val state = load(today)
+        val state = load(today, weekStart(today))
         if (!boostWanted(today, state.week)) return emptyList()
         val candidates = boostCandidates(state.candidates(BOOST_DISHES))
         return SuggestionRanker.boost(cooldownDays(), candidates).suggest(candidates, exclude, count, random)
     }
 
-    /** This week's plants so far, as the suggestions weigh them. */
-    suspend fun week(today: LocalDate): WeekPlants = load(today).week
+    /** The plants of the week starting [monday], cooked and planned, as the suggestions weigh them. */
+    suspend fun week(monday: LocalDate): WeekPlants = load(monday, monday).week
 
     /** When [recipeId] was last cooked, as the cooldown counts it; null if never. */
     suspend fun lastCooked(recipeId: Long): LocalDate? =
@@ -76,16 +82,17 @@ class RecipeSuggester(
         fun candidates(dishes: Set<Dish>) = candidates(recipes, lines, ingredients, lastCooked, today, week, dishes)
     }
 
-    private suspend fun load(today: LocalDate): State {
+    private suspend fun load(today: LocalDate, monday: LocalDate): State {
         val lines = recipeDao.getAllLines()
         val book = IngredientBook.load(ingredientDao)
         val ingredients = book.ingredients
         val week = WeekPlants.of(
-            today = today,
+            monday = monday,
             entries = cookLogDao.observeHistory().first(),
             plants = cookLogDao.getPlants(),
-            ingredients = book.byId,
-            contents = book.contents,
+            planned = planned(),
+            lines = lines,
+            book = book,
         )
         return State(
             recipes = recipeDao.observeAll().first(),
@@ -101,9 +108,12 @@ class RecipeSuggester(
         val MAIN_DISHES = setOf(Dish.MAIN)
         val BOOST_DISHES = setOf(Dish.BREAKFAST, Dish.SNACK)
 
-        /** The boost card shows on Friday, Saturday and Sunday while the week is short of the goal. */
+        /**
+         * The boost card shows on Friday, Saturday and Sunday while the week, its planned meals
+         * included, is short of the goal.
+         */
         fun boostWanted(today: LocalDate, week: WeekPlants): Boolean =
-            today.dayOfWeek >= DayOfWeek.FRIDAY && !week.goalReached
+            today.dayOfWeek >= DayOfWeek.FRIDAY && !week.expectedGoalReached
 
         /** Only recipes that add plant points boost them; none at all means no card. */
         fun boostCandidates(candidates: List<Candidate>): List<Candidate> = candidates.filter { it.newPlantPoints > 0 }

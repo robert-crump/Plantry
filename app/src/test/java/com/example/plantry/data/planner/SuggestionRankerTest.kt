@@ -43,29 +43,21 @@ class SuggestionRankerTest {
     fun mainDishes_proteinTargetIsTheSetThreshold() {
         val candidates = listOf(candidate(1, protein = 25.0))
 
-        assertEquals(1.0, SuggestionRanker.mainDishes(21, candidates, goalReached = false, proteinTarget = 25).rank(candidates).single().score, 1e-9)
-        assertEquals(0.5, SuggestionRanker.mainDishes(21, candidates, goalReached = false, proteinTarget = 50).rank(candidates).single().score, 1e-9)
+        assertEquals(1.0, SuggestionRanker.mainDishes(21, candidates, proteinTarget = 25).rank(candidates).single().score, 1e-9)
+        assertEquals(0.5, SuggestionRanker.mainDishes(21, candidates, proteinTarget = 50).rank(candidates).single().score, 1e-9)
     }
 
     @Test
     fun plantPoints_inProportionToTheMostNewPoints() {
         val candidates = listOf(candidate(1).copy(newPlantPoints = 4.0), candidate(2).copy(newPlantPoints = 1.0), candidate(3))
-        val term = PlantPointsTerm.of(candidates, goalReached = false)
+        val term = PlantPointsTerm.of(candidates)
 
         assertEquals(listOf(1.0, 0.25, ScoreTerm.MIN_WEIGHT), candidates.map(term::weight))
     }
 
     @Test
-    fun plantPoints_oneForAllOnceTheGoalIsReached() {
-        val candidates = listOf(candidate(1).copy(newPlantPoints = 4.0), candidate(2))
-        val term = PlantPointsTerm.of(candidates, goalReached = true)
-
-        assertEquals(listOf(1.0, 1.0), candidates.map(term::weight))
-    }
-
-    @Test
     fun plantPoints_oneForAllWhenNoneAddsAny() {
-        val term = PlantPointsTerm.of(listOf(candidate(1), candidate(2)), goalReached = false)
+        val term = PlantPointsTerm.of(listOf(candidate(1), candidate(2)))
 
         assertEquals(1.0, term.weight(candidate(1)), 1e-9)
     }
@@ -74,7 +66,7 @@ class SuggestionRankerTest {
     fun mainDishes_rankMoreNewPlantPointsHigher() {
         val candidates = listOf(candidate(1).copy(newPlantPoints = 1.0), candidate(2).copy(newPlantPoints = 5.0))
 
-        val ranked = SuggestionRanker.mainDishes(21, candidates, goalReached = false).rank(candidates)
+        val ranked = SuggestionRanker.mainDishes(21, candidates).rank(candidates)
 
         assertEquals(listOf(2L, 1L), ranked.map { it.candidate.recipeId })
         assertEquals(0.2, ranked.last().score, 1e-9)

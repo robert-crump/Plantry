@@ -48,7 +48,7 @@ sealed interface TitleHook {
  * suggester's pick. It never changes which recipe is picked. [id] is what the ProposalEvent log stores.
  */
 sealed class ProposalHook(override val id: String) : TitleHook {
-    /** "Wochenziel in Reichweite": cooking it takes this week to the plant-points goal. */
+    /** "Wochenziel in Reichweite": cooking it takes this week, its planned meals included, to the plant-points goal. */
     data object WeeklyGoal : ProposalHook("weekly_goal")
 
     /** "Mal was Neues": never cooked. */

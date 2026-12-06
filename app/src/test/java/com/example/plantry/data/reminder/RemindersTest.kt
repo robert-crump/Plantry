@@ -80,7 +80,7 @@ class RemindersTest {
         mealPlan,
         recipes,
         ingredients,
-        RecipeSuggester(recipeDao, ingredientDao, cookLogDao, cooldownDays = { 21 }, random = Random(1)),
+        RecipeSuggester(recipeDao, ingredientDao, cookLogDao, planned = { mealPlan.observe().first() }, cooldownDays = { 21 }, random = Random(1)),
         events,
         moods = listOf(MoodHook("fancy", "Lust auf {name}?")),
         now = { now },

@@ -9,6 +9,7 @@ import com.example.plantry.data.ProposalOutcome
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeFacts
 import com.example.plantry.data.RecipeRepository
+import com.example.plantry.data.weekStart
 import com.example.plantry.data.planner.RecipeSuggester
 import com.example.plantry.data.settings.ReminderKind
 import com.example.plantry.data.settings.Settings
@@ -222,7 +223,7 @@ class Reminders(
         val recipe = recipes.getRecipe(id) ?: return null
         val recipeFacts = RecipeFacts.of(recipe, recipes.getLines(id), ingredients.observeBook().first())
         val stats = recipeFacts.stats
-        val week = suggester.week(today)
+        val week = suggester.week(weekStart(today))
         val newPlantPoints = recipeFacts.newPlantPoints(week)
         val facts = ProposalFacts.of(
             newPlantPoints = newPlantPoints,
@@ -231,7 +232,7 @@ class Reminders(
             price = recipeFacts.price(today),
         )
         val hook = ProposalHook.of(
-            weekPoints = week.points,
+            weekPoints = week.expectedPoints,
             newPlantPoints = newPlantPoints,
             lastCooked = suggester.lastCooked(id),
             today = today,

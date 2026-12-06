@@ -50,16 +50,16 @@ class ProteinTerm(private val targetGrams: Double = Threshold.PROTEIN.default.to
 
 /**
  * In proportion to the recipe's new plant points, relative to [mostNewPoints], the most any candidate
- * adds; 1 for every recipe once [goalReached] or when none adds any, so the other terms decide.
+ * adds, also once the week's goal is reached; 1 for every recipe when none adds any, so the other
+ * terms decide.
  */
-class PlantPointsTerm(private val mostNewPoints: Double, private val goalReached: Boolean) : ScoreTerm {
+class PlantPointsTerm(private val mostNewPoints: Double) : ScoreTerm {
     override fun weight(candidate: Candidate): Double =
-        if (goalReached || mostNewPoints <= 0) 1.0
+        if (mostNewPoints <= 0) 1.0
         else (candidate.newPlantPoints / mostNewPoints).coerceIn(ScoreTerm.MIN_WEIGHT, 1.0)
 
     companion object {
-        fun of(candidates: List<Candidate>, goalReached: Boolean) =
-            PlantPointsTerm(candidates.maxOfOrNull { it.newPlantPoints } ?: 0.0, goalReached)
+        fun of(candidates: List<Candidate>) = PlantPointsTerm(candidates.maxOfOrNull { it.newPlantPoints } ?: 0.0)
     }
 }
 
@@ -106,20 +106,19 @@ class SuggestionRanker(
         fun default(cooldownDays: Int, proteinTarget: Int = Threshold.PROTEIN.default) =
             SuggestionRanker(listOf(CooldownTerm(cooldownDays), ProteinTerm(proteinTarget.toDouble())))
 
-        /** Main dishes: cooldown, protein and the plant points they add to this week. */
+        /** Main dishes: cooldown, protein and the plant points they add to the week. */
         fun mainDishes(
             cooldownDays: Int,
             candidates: List<Candidate>,
-            goalReached: Boolean,
             proteinTarget: Int = Threshold.PROTEIN.default,
             poolSize: Int = DEFAULT_POOL_SIZE,
         ) = SuggestionRanker(
-            listOf(CooldownTerm(cooldownDays), ProteinTerm(proteinTarget.toDouble()), PlantPointsTerm.of(candidates, goalReached)),
+            listOf(CooldownTerm(cooldownDays), ProteinTerm(proteinTarget.toDouble()), PlantPointsTerm.of(candidates)),
             poolSize,
         )
 
         /** The boost card: cooldown and new plant points only, so a smoothie can beat a protein-rich porridge. */
         fun boost(cooldownDays: Int, candidates: List<Candidate>) =
-            SuggestionRanker(listOf(CooldownTerm(cooldownDays), PlantPointsTerm.of(candidates, goalReached = false)))
+            SuggestionRanker(listOf(CooldownTerm(cooldownDays), PlantPointsTerm.of(candidates)))
     }
 }

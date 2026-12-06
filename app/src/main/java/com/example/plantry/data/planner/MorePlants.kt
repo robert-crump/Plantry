@@ -6,7 +6,6 @@ import com.example.plantry.data.CookingStats
 import com.example.plantry.data.Dish
 import com.example.plantry.data.Ingredient
 import com.example.plantry.data.IngredientBook
-import com.example.plantry.data.Mixes
 import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeFacts
@@ -18,8 +17,8 @@ data class MorePlantsItem(val recipe: Recipe, val newPoints: Double, val newPlan
 
 /**
  * Entdecken's "Mehr Pflanzen": the main dishes that add the most plant points to a Monday–Sunday
- * week. Unlike the history's week header and the suggestions, the week already holds the plants of
- * its planned meals (by their recipes as they are now, mixes resolved) besides those cooked.
+ * week, which already holds the plants of its planned meals besides those cooked (see [WeekPlants.of]),
+ * as for the suggestions.
  */
 object MorePlants {
     const val LIMIT = 10
@@ -43,9 +42,7 @@ object MorePlants {
     ): List<MorePlantsItem> {
         val days = monday..monday.plusDays(6)
         val plannedIds = planned.filter { it.plannedOn in days }.mapTo(mutableSetOf()) { it.recipeId }
-        val cookedIds = entries.filter { it.cookedOn in days }.mapTo(mutableSetOf()) { it.id }
-        val plannedPlants = Mixes.plants(lines.filter { it.recipeId in plannedIds }.map { it.ingredientId }, book.contents)
-        val week = WeekPlants(plants.filter { it.cookLogId in cookedIds }, book.byId, book.contents, plannedPlants)
+        val week = WeekPlants.of(monday, entries, plants, planned, lines, book)
         val candidates = recipes.filter { recipe ->
             recipe.dish == Dish.MAIN && recipe.id !in plannedIds && !inPause(lastCooked[recipe.id], today, cooldownDays)
         }
