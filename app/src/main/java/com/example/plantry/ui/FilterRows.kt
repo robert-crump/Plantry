@@ -9,13 +9,22 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -59,6 +68,25 @@ fun ToggleChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 Text(label, fontWeight = FontWeight.Bold, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
                 Text(label, fontWeight = if (selected) FontWeight.Bold else null)
             }
+        },
+    )
+}
+
+/**
+ * A filter that is on, with a small "X" after its label; a tap switches it off. TalkBack reads
+ * [removeLabel], e.g. "Hauptgericht entfernen".
+ */
+@Composable
+fun RemovableChip(label: String, removeLabel: String, onRemove: () -> Unit) {
+    FilterChip(
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label, fontWeight = FontWeight.Bold) },
+        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = removeLabel
+            role = Role.Button
+            onClick { onRemove(); true }
         },
     )
 }

@@ -80,6 +80,8 @@
     <string name="recipe_filter_ingredients">Filtern</string>
     <string name="recipe_filter_title">Filter</string>
     <string name="recipe_filter_reset">Zurücksetzen</string>
+    <!-- TalkBack label of an active filter chip on the recipe list; %1$s is the filter, e.g. "Hauptgericht" -->
+    <string name="recipe_filter_remove">%1$s entfernen</string>
     <string name="recipe_filter_section_dish">Art</string>
     <string name="recipe_filter_section_time">Zeit</string>
     <string name="recipe_filter_section_highlights">Highlights</string>

@@ -82,12 +82,12 @@ import com.example.plantry.ui.FabMenuAction
 import com.example.plantry.ui.FabScrim
 import com.example.plantry.ui.FilterRow
 import com.example.plantry.ui.FilterRows
+import com.example.plantry.ui.RemovableChip
 import com.example.plantry.ui.ScrollToTopOnChange
 import com.example.plantry.ui.SortMenu
 import com.example.plantry.ui.SnackbarBelowFab
 import com.example.plantry.ui.rememberFabVisibility
 import com.example.plantry.ui.rememberHideKeyboardOnScroll
-import com.example.plantry.ui.ToggleChip
 import com.example.plantry.ui.cooklog.JustPlanned
 import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.cooklog.label
@@ -400,7 +400,10 @@ private fun FilterBar(state: RecipeListUiState, onToggle: (RecipeChip) -> Unit) 
         if (active.isNotEmpty()) {
             FilterRows(
                 listOf<FilterRow> {
-                    active.forEach { chip -> ToggleChip(chip.label(state.ingredientNames), selected = true) { onToggle(chip) } }
+                    active.forEach { chip ->
+                        val label = chip.label(state.ingredientNames)
+                        RemovableChip(label, stringResource(R.string.recipe_filter_remove, label)) { onToggle(chip) }
+                    }
                 },
             )
         }
