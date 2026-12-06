@@ -715,7 +715,6 @@ internal fun PlannedCard(
             held = true
             asking = true
         },
-        modifier = Modifier.padding(vertical = 4.dp),
     ) {
         Card(
             modifier = Modifier
