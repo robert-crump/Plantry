@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
@@ -248,8 +247,7 @@ data class JustLogged(val recipeId: Long, val date: LocalDate)
  * points, each row with its own date badge. History rows show the recipe as it was when logged. A
  * week with more entries than fit collapsed (see [collapsedCount]) shows its newest ones and a toggle
  * for the rest; each week expands on its own. A "+" FAB, hidden while scrolling
- * down, opens "Planen" ([onPlan], pick a recipe, then a day from today), "Vorschlag", "Woche planen"
- * ([onPlanWeek]) and
+ * down, opens "Planen" ([onPlan], pick a recipe, then a day from today), "Vorschlag" and
  * "Kocheintrag" ([onLog], pick a recipe, then a day up to today). [justPlanned] is planned once with
  * an undo snackbar, then [onJustPlannedShown] clears it; [justLogged] is logged once, then
  * [onJustLoggedShown] clears it; [justPlannedWeek], the week planner's recipes and days, likewise
@@ -264,7 +262,6 @@ fun CookingScreen(
     viewModel: CookingViewModel,
     onRecipeClick: (Long) -> Unit,
     onSuggest: () -> Unit,
-    onPlanWeek: () -> Unit,
     onPlan: () -> Unit,
     onLog: () -> Unit,
     onStats: (week: LocalDate?) -> Unit,
@@ -426,7 +423,6 @@ fun CookingScreen(
                     actions = listOf(
                         FabMenuAction(R.string.plan_action, Icons.Filled.CalendarMonth, onPlan),
                         FabMenuAction(R.string.suggest_action, Icons.Filled.AutoAwesome, onSuggest),
-                        FabMenuAction(R.string.week_plan_action, Icons.Filled.EditCalendar, onPlanWeek),
                         FabMenuAction(R.string.cook_log_action, Icons.Filled.EditNote, onLog),
                     ),
                     modifier = Modifier.padding(bottom = fabLift),

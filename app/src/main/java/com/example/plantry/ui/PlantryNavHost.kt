@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +69,7 @@ import com.example.plantry.ui.cooklog.JustPlanned
 import com.example.plantry.ui.cooklog.RecipeSearchMode
 import com.example.plantry.ui.cooklog.RecipeSearchScreen
 import com.example.plantry.ui.cooklog.RecipeSearchViewModel
+import com.example.plantry.ui.discover.DiscoverScreen
 import com.example.plantry.ui.ingredient.IngredientDetailScreen
 import com.example.plantry.ui.ingredient.IngredientDetailViewModel
 import com.example.plantry.ui.ingredient.IngredientListScreen
@@ -105,7 +107,10 @@ object CookingRoute
 @Serializable
 data class SuggestionsRoute(val skipRecipeId: Long? = null, val proposalEventId: Long? = null)
 
-/** "Woche planen": pick main dishes, then their days. */
+@Serializable
+object DiscoverRoute
+
+/** "Woche planen", from Entdecken: pick main dishes, then their days; saving hands them to Speiseplan. */
 @Serializable
 object WeekPlanRoute
 
@@ -218,6 +223,7 @@ private enum class TopLevelDestination(
     val icon: ImageVector,
 ) {
     COOKING(CookingRoute, R.string.nav_cooking, Icons.Filled.CalendarMonth),
+    DISCOVER(DiscoverRoute, R.string.nav_discover, Icons.Filled.Explore),
     RECIPES(RecipeListRoute(), R.string.nav_recipes, Icons.AutoMirrored.Filled.MenuBook),
     SETTINGS(SettingsRoute, R.string.nav_settings, Icons.Filled.Settings),
 }
@@ -281,9 +287,15 @@ fun PlantryNavHost(
     LaunchedEffect(otherSuggestionsThan) {
         if (otherSuggestionsThan != null) navController.navigate(SuggestionsRoute(otherSuggestionsThan, proposalEventId))
     }
-    // "Plane deine nächste Woche": the week planner on top of Speiseplan.
+    // "Plane deine nächste Woche": the week planner on top of Entdecken, so Back shows Entdecken.
     LaunchedEffect(planWeek) {
-        if (planWeek) navController.navigate(WeekPlanRoute)
+        if (planWeek) {
+            navController.navigate(DiscoverRoute) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+            navController.navigate(WeekPlanRoute)
+        }
     }
     LifecycleResumeEffect(Unit) {
         scope.launch { app.backupRepository.refreshReminder() }
@@ -357,7 +369,6 @@ fun PlantryNavHost(
                         },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onSuggest = { navController.navigate(SuggestionsRoute()) },
-                        onPlanWeek = { navController.navigate(WeekPlanRoute) },
                         onPlan = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Plan)) },
                         onLog = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Log)) },
                         onStats = { week -> navController.navigate(StatsRoute(week?.toEpochDay())) },
@@ -437,14 +448,18 @@ fun PlantryNavHost(
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onSave = { plans ->
                             askForNotifications()
-                            navController.previousBackStackEntry?.savedStateHandle?.let { handle ->
+                            navController.getBackStackEntry<CookingRoute>().savedStateHandle.let { handle ->
                                 // The days first: Speiseplan reacts to the ids.
                                 handle[JUST_PLANNED_WEEK_DAYS] = plans.values.map { it.toEpochDay() }.toLongArray()
                                 handle[JUST_PLANNED_WEEK_IDS] = plans.keys.toLongArray()
                             }
-                            navController.popBackStack()
+                            // Speiseplan is the start, always below; Entdecken goes with the planner and starts afresh.
+                            navController.popBackStack<CookingRoute>(inclusive = false)
                         },
                     )
+                }
+                composable<DiscoverRoute> {
+                    DiscoverScreen(onPlanWeek = { navController.navigate(WeekPlanRoute) })
                 }
                 composable<StatsRoute> { entry ->
                     StatsScreen(

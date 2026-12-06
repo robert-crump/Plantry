@@ -318,7 +318,6 @@
     <string name="suggest_planned">%1$s geplant</string>
     <string name="suggest_new_plant_points_one">%1$d neuer Pflanzenpunkt für diese Woche</string>
     <string name="suggest_new_plant_points_other">%1$d neue Pflanzenpunkte für diese Woche</string>
-    <string name="week_plan_action">Woche planen</string>
     <string name="week_plan_title">Woche planen</string>
     <string name="week_plan_dates_title">Termine festlegen</string>
     <string name="week_plan_next">Weiter (%1$d)</string>
@@ -504,6 +503,8 @@
 
     <!-- Navigation -->
     <string name="nav_cooking">Speiseplan</string>
+    <string name="nav_discover">Entdecken</string>
+    <string name="discover_plan_week_summary">Hauptgerichte für die Woche aussuchen und auf die Tage verteilen</string>
     <string name="nav_recipes">Rezepte</string>
 
     <!-- Settings -->
