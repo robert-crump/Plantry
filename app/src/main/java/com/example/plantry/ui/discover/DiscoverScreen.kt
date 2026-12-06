@@ -1,32 +1,24 @@
 package com.example.plantry.ui.discover
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -39,16 +31,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,7 +50,6 @@ import com.example.plantry.data.CookLogRepository
 import com.example.plantry.data.Dish
 import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.MealPlan
-import com.example.plantry.data.RecipePhotoRepository
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.planner.MorePlants
 import com.example.plantry.data.planner.MorePlantsItem
@@ -73,13 +57,14 @@ import com.example.plantry.data.settings.Settings
 import com.example.plantry.data.weekStart
 import com.example.plantry.ui.cooklog.NewPlantPointsScore
 import com.example.plantry.ui.cooklog.SelectedCheck
+import com.example.plantry.ui.recipe.RecipeThumbnail
+import com.example.plantry.ui.recipe.RecipeThumbnails
+import com.example.plantry.ui.recipe.THUMBNAIL_SIZE
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
 
 /**
  * Entdecken's "Mehr Pflanzen" for this week or, with [nextWeek], the next; [hasMainDishes] tells its
@@ -104,7 +89,7 @@ class DiscoverViewModel(
     cookLogRepository: CookLogRepository,
     mealPlan: MealPlan,
     settings: StateFlow<Settings>,
-    private val photos: RecipePhotoRepository,
+    val thumbnails: RecipeThumbnails,
     private val handle: SavedStateHandle,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
@@ -151,9 +136,6 @@ class DiscoverViewModel(
             ticked = ticked.filter { it in listed },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** The recipe's first photo, null without one. */
-    suspend fun photo(recipeId: Long): ByteArray? = photos.first(recipeId)
 
     companion object {
         /** Saved-state key: whether "Mehr Pflanzen" shows next week; false (this week) when absent. */
@@ -219,7 +201,7 @@ fun DiscoverScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel::photo, viewModel::toggle, onOpenRecipes) }
+            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel.thumbnails, viewModel::toggle, onOpenRecipes) }
         }
     }
     if (showingInfo) {
@@ -235,7 +217,7 @@ fun DiscoverScreen(
 private fun MorePlantsSection(
     state: DiscoverUiState,
     onSelectWeek: (Boolean) -> Unit,
-    loadPhoto: suspend (Long) -> ByteArray?,
+    thumbnails: RecipeThumbnails,
     onToggle: (Long) -> Unit,
     onOpenRecipes: () -> Unit,
 ) {
@@ -268,7 +250,7 @@ private fun MorePlantsSection(
             )
             else -> state.morePlants.forEach { item ->
                 val id = item.recipe.id
-                MorePlantsRow(item, state.nextWeek, ticked = id in state.ticked, loadPhoto, onToggle = { onToggle(id) })
+                MorePlantsRow(item, state.nextWeek, ticked = id in state.ticked, thumbnails, onToggle = { onToggle(id) })
             }
         }
     }
@@ -279,25 +261,42 @@ private fun EmptyText(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
-/** A dish with its new plants; ticked, its thumbnail turns into Speiseplan's check and the row is tinted. */
+/**
+ * A dish with its new plants; ticked, its thumbnail turns into Speiseplan's check and the row is tinted.
+ * Laid out like a list item, but with the thumbnail level with the top of the name, as in Rezepte.
+ */
 @Composable
-private fun MorePlantsRow(item: MorePlantsItem, nextWeek: Boolean, ticked: Boolean, loadPhoto: suspend (Long) -> ByteArray?, onToggle: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(item.recipe.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(plantNames(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { if (ticked) SelectedCheck(THUMBNAIL_SIZE) else RecipeThumbnail(item.recipe.id, loadPhoto) },
-        trailingContent = {
-            NewPlantPointsScore(
-                item.newPoints,
-                if (nextWeek) R.plurals.discover_new_plant_points_next else R.plurals.discover_new_plant_points,
-                reached = true,
+private fun MorePlantsRow(item: MorePlantsItem, nextWeek: Boolean, ticked: Boolean, thumbnails: RecipeThumbnails, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (ticked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+            .toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (ticked) SelectedCheck(THUMBNAIL_SIZE) else RecipeThumbnail(item.recipe.id, item.recipe.title, thumbnails)
+        Column(Modifier.weight(1f)) {
+            Text(
+                item.recipe.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = if (ticked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        ),
-        modifier = Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }),
-    )
+            Text(
+                plantNames(item),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        NewPlantPointsScore(
+            item.newPoints,
+            if (nextWeek) R.plurals.discover_new_plant_points_next else R.plurals.discover_new_plant_points,
+            reached = true,
+        )
+    }
 }
 
 /** The first [SHOWN_PLANT_NAMES] new plants, then how many more, e.g. "Linsen, Koriander, Süßkartoffel, +3". */
@@ -309,35 +308,3 @@ private fun plantNames(item: MorePlantsItem): String {
 }
 
 private const val SHOWN_PLANT_NAMES = 3
-
-/** The recipe's first photo, cropped square and decoded small; a dish icon while loading or without one. */
-@Composable
-private fun RecipeThumbnail(recipeId: Long, loadPhoto: suspend (Long) -> ByteArray?) {
-    val sizePx = with(LocalDensity.current) { THUMBNAIL_SIZE.roundToPx() }
-    val bitmap by produceState<ImageBitmap?>(null, recipeId) {
-        value = loadPhoto(recipeId)?.let { bytes -> withContext(Dispatchers.Default) { decodeSmall(bytes, sizePx) } }
-    }
-    Box(
-        Modifier.size(THUMBNAIL_SIZE).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center,
-    ) {
-        val image = bitmap
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Icon(Icons.Filled.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-private val THUMBNAIL_SIZE = 56.dp
-
-/** Decodes [bytes] at the largest power-of-two step down that still covers [sizePx] on the short side. */
-private fun decodeSmall(bytes: ByteArray, sizePx: Int): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    var sample = 1
-    while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= sizePx) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-}

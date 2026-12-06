@@ -477,7 +477,7 @@ fun PlantryNavHost(
                                 cookLogRepository,
                                 app.mealPlan,
                                 settingsRepository.settings,
-                                app.recipePhotoRepository,
+                                app.recipeThumbnails,
                                 createSavedStateHandle(),
                             )
                         },
@@ -506,7 +506,7 @@ fun PlantryNavHost(
                     val justPlanned = handle.justPlanned()
                     RecipeListScreen(
                         viewModel = viewModel {
-                            RecipeListViewModel(recipeRepository, ingredientRepository, cookLogRepository, app.mealPlan, settingsRepository.settings, ingredientId)
+                            RecipeListViewModel(recipeRepository, ingredientRepository, cookLogRepository, app.mealPlan, settingsRepository.settings, app.recipeThumbnails, ingredientId)
                         },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onAddRecipe = { navController.navigate(RecipeEditRoute()) },

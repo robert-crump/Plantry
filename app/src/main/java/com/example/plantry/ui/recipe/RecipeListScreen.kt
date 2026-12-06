@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -126,6 +127,7 @@ class RecipeListViewModel(
     private val mealPlan: MealPlan,
     /** For the thresholds the highlights and price bands are judged by. */
     settings: StateFlow<Settings>,
+    val thumbnails: RecipeThumbnails,
     initialIngredientId: Long? = null,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
@@ -354,7 +356,7 @@ fun RecipeListScreen(
                     }
                 }
                 items(current.items, key = { it.recipe.id }) { item ->
-                    RecipeRow(item, current.sort, ingredientCount, today, onClick = { onRecipeClick(item.recipe.id) })
+                    RecipeRow(item, current.sort, ingredientCount, today, viewModel.thumbnails, onClick = { onRecipeClick(item.recipe.id) })
                     HorizontalDivider()
                 }
             }
@@ -402,48 +404,56 @@ private fun CountLine(text: String) {
 }
 
 /**
- * The name on up to two lines, then the [RecipeGlanceRow] (none without ingredients) with the
- * price band and cooking time on the right; sorted by protein or carbs, that stat always shows. A third line
- * shows how many of the filter's ingredients the recipe uses (from two on) and, sorted by last
- * cooked, when.
+ * The [RecipeThumbnail], level with the top of the name; right of it the name on up to two lines,
+ * then the [RecipeGlanceRow] (none without ingredients) with the price band and cooking time on the
+ * right; sorted by protein or carbs, that stat always shows. A third line shows how many of the
+ * filter's ingredients the recipe uses (from two on) and, sorted by last cooked, when.
  */
 @Composable
-private fun RecipeRow(item: RecipeListItem, sort: RecipeSort, ingredientCount: Int, today: LocalDate, onClick: () -> Unit) {
+private fun RecipeRow(
+    item: RecipeListItem,
+    sort: RecipeSort,
+    ingredientCount: Int,
+    today: LocalDate,
+    thumbnails: RecipeThumbnails,
+    onClick: () -> Unit,
+) {
     val details = listOfNotNull(
         if (ingredientCount > 1) pluralStringResource(R.plurals.recipe_list_matched, ingredientCount, item.matchedIngredients, ingredientCount) else null,
         if (sort == RecipeSort.LAST_COOKED) lastCookedLabel(item.lastCookedOn, today) else null,
     )
-    Column(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            item.recipe.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (item.hasLines) {
-                RecipeGlanceRow(
-                    item.stats,
-                    item.highlights,
-                    Modifier.weight(1f),
-                    alsoShown = sort.shownStat,
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            item.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
-            CompactCookingTimeChip(item.recipe.totalTimeMinutes, Modifier.padding(start = 8.dp))
-        }
-        if (details.isNotEmpty()) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        RecipeThumbnail(item.recipe.id, item.recipe.title, thumbnails)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                details.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item.recipe.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.hasLines) {
+                    RecipeGlanceRow(
+                        item.stats,
+                        item.highlights,
+                        Modifier.weight(1f),
+                        alsoShown = sort.shownStat,
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                item.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
+                CompactCookingTimeChip(item.recipe.totalTimeMinutes, Modifier.padding(start = 8.dp))
+            }
+            if (details.isNotEmpty()) {
+                Text(
+                    details.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

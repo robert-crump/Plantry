@@ -4,6 +4,8 @@ import com.example.plantry.data.backup.PhotoStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -14,6 +16,9 @@ class RecipePhotoRepository(private val store: PhotoStore) {
 
     /** Bumped on every change, so observers re-read their photos. */
     private val version = MutableStateFlow(0)
+
+    /** Changes whenever any recipe's photos change, so caches of them know to forget. */
+    val changes: StateFlow<Int> = version.asStateFlow()
 
     fun observe(recipeId: Long): Flow<List<ByteArray>> =
         version.map { store.list(recipeId) }.flowOn(Dispatchers.IO)
@@ -39,4 +44,7 @@ class RecipePhotoRepository(private val store: PhotoStore) {
         withContext(Dispatchers.IO) { store.deleteAll(recipeId) }
         version.update { it + 1 }
     }
+
+    /** For changes made to the store directly, such as a backup import. */
+    fun notifyReplaced() = version.update { it + 1 }
 }

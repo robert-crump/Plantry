@@ -11,6 +11,7 @@ import com.example.plantry.data.MealPlan
 import com.example.plantry.data.PlantryDatabase
 import com.example.plantry.data.ProposalEventRepository
 import com.example.plantry.data.RecipePhotoRepository
+import com.example.plantry.ui.recipe.RecipeThumbnails
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.Transaction
@@ -125,6 +126,9 @@ class PlantryApplication : Application() {
 
     val recipePhotoRepository: RecipePhotoRepository by lazy { RecipePhotoRepository(photoStore) }
 
+    /** Shared by every list showing recipe thumbnails, so each photo is decoded once. */
+    val recipeThumbnails: RecipeThumbnails by lazy { RecipeThumbnails(recipePhotoRepository) }
+
     val photoCompressor: PhotoCompressor by lazy { PhotoCompressor(contentResolver) }
 
     val backupRepository: BackupRepository by lazy {
@@ -133,6 +137,7 @@ class PlantryApplication : Application() {
             photoStore,
             settingsRepository,
             SharedPreferencesStorage(getSharedPreferences(BACKUP_PREFS, MODE_PRIVATE)),
+            onPhotosReplaced = recipePhotoRepository::notifyReplaced,
         )
     }
 

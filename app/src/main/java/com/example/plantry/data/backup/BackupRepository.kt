@@ -26,6 +26,8 @@ class BackupRepository(
     /** Export bookkeeping; never part of the export itself. */
     private val storage: SettingsStorage,
     private val today: () -> LocalDate = LocalDate::now,
+    /** Called once the photos are replaced by an import, so their observers re-read them. */
+    private val onPhotosReplaced: () -> Unit = {},
 ) {
     private val _reminder = MutableStateFlow(false)
 
@@ -64,6 +66,7 @@ class BackupRepository(
     suspend fun import(file: BackupFile) {
         store.replaceAll(file.toSnapshot())
         withContext(Dispatchers.IO) { photos.replaceAll(file.photos()) }
+        onPhotosReplaced()
         settings.setScanModel(ScanModel.fromStored(file.settings.scanModel))
         settings.setCooldownDays(file.settings.cooldownDays)
         settings.setThresholds(file.settings.recipeThresholds())
