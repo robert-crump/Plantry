@@ -183,7 +183,7 @@ fun ScheduleScreen(
             items(list, key = { it.recipeId }) { recipe ->
                 Card(
                     onClick = { onRecipeClick(recipe.recipeId) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).animateItem(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = RectangleShape,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
