@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -283,7 +282,7 @@ private fun NewPlantPointsScore(card: SuggestionCard, reachGoal: Boolean) {
 
 /**
  * The compact suggestion card of Zufallsrezept and the week planner: [leading] (the calendar button or
- * a tick box), the title on one line and [plantPoints] if given, then the hero values and the cooking
+ * a tick circle), centred beside the title on one line and [plantPoints] if given, then the hero values and the cooking
  * time. Tapping the card opens the recipe ([onClick]).
  */
 @Composable
@@ -295,11 +294,10 @@ fun SuggestionCardView(
     plantPoints: (@Composable () -> Unit)? = null,
 ) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             leading()
             Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // As tall as the leading button, so the title lines up with its centre.
-                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         card.snapshot.title,
                         style = MaterialTheme.typography.titleMedium,

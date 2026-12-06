@@ -306,6 +306,7 @@
     <string name="week_plan_title">Woche planen</string>
     <string name="week_plan_dates_title">Termine festlegen</string>
     <string name="week_plan_next">Weiter (%1$d)</string>
+    <string name="week_plan_tick">Für die Woche auswählen</string>
     <plurals name="week_plan_saved">
         <item quantity="one">%1$d Rezept geplant</item>
         <item quantity="other">%1$d Rezepte geplant</item>

@@ -5,24 +5,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -170,9 +176,9 @@ class WeekPlannerViewModel(
 }
 
 /**
- * "Woche planen" in two steps. First up to eight suggested main dishes with tick boxes, each with its
- * plant points among its stats; "Neue Vorschläge" replaces the ones not ticked, and "Weiter" (once at
- * least one is ticked) goes on to the days. There each ticked recipe has a day chip, pre-filled from
+ * "Woche planen" in two steps. First up to eight suggested main dishes with tick circles, each with
+ * its plant points among its stats; at the bottom, "Neue Vorschläge" replaces the ones not ticked, and
+ * "Weiter" (once at least one is ticked) goes on to the days. There each ticked recipe has a day chip, pre-filled from
  * next Monday on; tapping it picks another day from today through next Sunday. "Speichern" hands the
  * recipes and days to [onSave]. Tapping a card opens the recipe ([onRecipeClick]); back from the days
  * returns to the suggestions with their ticks.
@@ -201,24 +207,24 @@ fun WeekPlannerScreen(
                 },
             )
         },
-        floatingActionButton = {
-            if (plan != null && !choosingDates) {
-                ExtendedFloatingActionButton(
-                    text = { Text(stringResource(R.string.suggest_reroll), style = MaterialTheme.typography.titleMedium) },
-                    icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
-                    onClick = viewModel::reroll,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
-        },
         bottomBar = bottomBar@{
             val current = plan ?: return@bottomBar
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (choosingDates) {
+                    Spacer(Modifier.weight(1f))
                     Button(onClick = { onSave(current.chosen.associate { it.recipeId to current.dates.getValue(it.recipeId) }) }) {
                         Text(stringResource(R.string.action_save))
                     }
                 } else {
+                    OutlinedButton(onClick = viewModel::reroll) {
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(R.string.suggest_reroll))
+                    }
                     Button(onClick = viewModel::chooseDates, enabled = current.ticked.isNotEmpty()) {
                         Text(stringResource(R.string.week_plan_next, current.ticked.size))
                     }
@@ -240,8 +246,7 @@ fun WeekPlannerScreen(
         } else {
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding),
-                // Room below the last card for the FAB.
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(current.cards, key = { it.recipeId }) { card ->
@@ -249,13 +254,24 @@ fun WeekPlannerScreen(
                         card,
                         thresholds,
                         onClick = { onRecipeClick(card.recipeId) },
-                        leading = {
-                            Checkbox(checked = card.recipeId in current.ticked, onCheckedChange = { viewModel.toggle(card.recipeId) })
-                        },
+                        leading = { TickCircle(card.recipeId in current.ticked, onToggle = { viewModel.toggle(card.recipeId) }) },
                     )
                 }
             }
         }
+    }
+}
+
+/** A round tick box: an empty ring, or a filled circle with a tick once [ticked]. */
+@Composable
+private fun TickCircle(ticked: Boolean, onToggle: () -> Unit) {
+    IconToggleButton(checked = ticked, onCheckedChange = { onToggle() }) {
+        Icon(
+            if (ticked) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+            contentDescription = stringResource(R.string.week_plan_tick),
+            modifier = Modifier.size(30.dp),
+            tint = if (ticked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
