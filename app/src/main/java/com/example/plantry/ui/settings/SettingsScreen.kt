@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Notifications
@@ -175,7 +177,14 @@ class SettingsViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, backupViewModel: BackupViewModel, onAbout: () -> Unit) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    backupViewModel: BackupViewModel,
+    /** Null until the ingredients are loaded. */
+    ingredientCount: Int?,
+    onIngredients: () -> Unit,
+    onAbout: () -> Unit,
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val modelNames by viewModel.modelNames.collectAsStateWithLifecycle()
     val connectionTest by viewModel.connectionTest.collectAsStateWithLifecycle()
@@ -227,6 +236,19 @@ fun SettingsScreen(viewModel: SettingsViewModel, backupViewModel: BackupViewMode
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SectionHeader(R.string.settings_data)
+            SettingsGroup(
+                {
+                    SettingsRow(
+                        icon = Icons.Filled.Kitchen,
+                        title = stringResource(R.string.settings_ingredients),
+                        summary = ingredientCount?.let { pluralStringResource(R.plurals.settings_ingredients_summary, it, it) } ?: " ",
+                        onClick = onIngredients,
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    )
+                },
+            )
+
             SectionHeader(R.string.settings_appearance)
             SettingsGroup(
                 {

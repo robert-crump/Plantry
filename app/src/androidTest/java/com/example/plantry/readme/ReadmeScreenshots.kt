@@ -103,10 +103,11 @@ class ReadmeScreenshots {
         }
     }
 
-    /** One ingredient's detail, opened from the ingredient list. */
+    /** One ingredient's detail, opened from the ingredient list in Einstellungen. */
     private fun captureIngredient() {
         launchCooking().use {
-            compose.onAllNodesWithText(string(R.string.nav_ingredients)).onFirst().performClick()
+            compose.onAllNodesWithText(string(R.string.nav_settings)).onFirst().performClick()
+            compose.onAllNodesWithText(string(R.string.settings_ingredients)).onFirst().performClick()
             waitForText(INGREDIENT)
             openFromList(INGREDIENT)
             waitForText(string(R.string.ingredient_section_nutrition))

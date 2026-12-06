@@ -157,12 +157,6 @@ class IngredientListViewModel(
         search.value = null
     }
 
-    /** No chip on, the search closed and sorted A–Z; called each time the Zutaten tab is opened. */
-    fun resetFilters() {
-        chips.value = ChipSelection()
-        search.value = null
-        sort.value = IngredientSort.NAME
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -172,6 +166,7 @@ fun IngredientListScreen(
     onIngredientClick: (Long) -> Unit,
     onRecipesClick: (Long) -> Unit,
     onAddIngredient: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val fab = rememberFabVisibility()
@@ -203,10 +198,8 @@ fun IngredientListScreen(
                     }
                 },
                 navigationIcon = {
-                    if (search != null) {
-                        IconButton(onClick = viewModel::closeSearch) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                        }
+                    IconButton(onClick = if (search != null) viewModel::closeSearch else onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
                 actions = {

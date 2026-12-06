@@ -505,7 +505,6 @@
     <!-- Navigation -->
     <string name="nav_cooking">Speiseplan</string>
     <string name="nav_recipes">Rezepte</string>
-    <string name="nav_ingredients">Zutaten</string>
 
     <!-- Settings -->
     <string name="nav_settings">Einstellungen</string>
@@ -579,6 +578,14 @@
     <string name="claude_error_truncated">Die Antwort von Claude war zu lang und wurde abgeschnitten. Bitte erneut versuchen.</string>
     <string name="claude_error_bad_response">Die Antwort von Claude war unvollständig. Bitte erneut versuchen.</string>
     <string name="claude_error_not_a_recipe">Auf dem Foto wurde kein Rezept erkannt. Ist die ganze Seite scharf im Bild?</string>
+
+    <!-- Daten (#152) -->
+    <string name="settings_data">Daten</string>
+    <string name="settings_ingredients">Zutaten</string>
+    <plurals name="settings_ingredients_summary">
+        <item quantity="one">%d Zutat · Nährwerte, Einheiten, Preise</item>
+        <item quantity="other">%d Zutaten · Nährwerte, Einheiten, Preise</item>
+    </plurals>
 
     <string name="settings_backup">Datensicherung</string>
     <string name="backup_export">Exportieren</string>

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -28,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,6 +90,7 @@ import com.example.plantry.ui.suggest.SuggestionsScreen
 import com.example.plantry.ui.suggest.SuggestionsViewModel
 import com.example.plantry.ui.suggest.WeekPlannerScreen
 import com.example.plantry.ui.suggest.WeekPlannerViewModel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -129,9 +130,6 @@ data class RecipeSearchRoute(val mode: RecipeSearchMode)
 private const val JUST_LOGGED_ID = "justLoggedId"
 private const val JUST_LOGGED_DAY = "justLoggedDay"
 
-/** Saved-state key set on the ingredient list when its tab is opened: back to the default filters. */
-private const val RESET_INGREDIENT_FILTERS = "resetIngredientFilters"
-
 /** The id of the ingredient just created from a recipe's line editor, handed back to it. */
 private const val CREATED_INGREDIENT = "createdIngredient"
 
@@ -147,6 +145,7 @@ data class RecipeDetailRoute(val recipeId: Long, val fromSuggestions: Boolean = 
 @Serializable
 data class RecipeEditRoute(val recipeId: Long? = null)
 
+/** Opened from Einstellungen' "Daten" section; each visit starts with the default filters. */
 @Serializable
 object IngredientListRoute
 
@@ -220,7 +219,6 @@ private enum class TopLevelDestination(
 ) {
     COOKING(CookingRoute, R.string.nav_cooking, Icons.Filled.CalendarMonth),
     RECIPES(RecipeListRoute(), R.string.nav_recipes, Icons.AutoMirrored.Filled.MenuBook),
-    INGREDIENTS(IngredientListRoute, R.string.nav_ingredients, Icons.Filled.Kitchen),
     SETTINGS(SettingsRoute, R.string.nav_settings, Icons.Filled.Settings),
 }
 
@@ -311,10 +309,6 @@ fun PlantryNavHost(
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
-                                }
-                                if (top == TopLevelDestination.INGREDIENTS) {
-                                    navController.getBackStackEntry<IngredientListRoute>()
-                                        .savedStateHandle[RESET_INGREDIENT_FILTERS] = true
                                 }
                             },
                             icon = { Icon(top.icon, contentDescription = null) },
@@ -544,21 +538,13 @@ fun PlantryNavHost(
                         onLeaveCancelled = stopReturning,
                     )
                 }
-                composable<IngredientListRoute> { entry ->
-                    val viewModel = viewModel { IngredientListViewModel(ingredientRepository, recipeRepository) }
-                    val handle = entry.savedStateHandle
-                    val resetFilters by handle.getStateFlow(RESET_INGREDIENT_FILTERS, false).collectAsStateWithLifecycle()
-                    LaunchedEffect(resetFilters) {
-                        if (resetFilters) {
-                            viewModel.resetFilters()
-                            handle[RESET_INGREDIENT_FILTERS] = false
-                        }
-                    }
+                composable<IngredientListRoute> {
                     IngredientListScreen(
-                        viewModel = viewModel,
+                        viewModel = viewModel { IngredientListViewModel(ingredientRepository, recipeRepository) },
                         onIngredientClick = { navController.navigate(IngredientDetailRoute(it)) },
                         onRecipesClick = { navController.navigate(RecipeListRoute(ingredientId = it)) },
                         onAddIngredient = { navController.navigate(NewIngredientRoute()) },
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable<NewIngredientRoute> { entry ->
@@ -602,9 +588,13 @@ fun PlantryNavHost(
                     )
                 }
                 composable<SettingsRoute> {
+                    val ingredientCount by remember { ingredientRepository.observeIngredients().map { it.size } }
+                        .collectAsStateWithLifecycle(null)
                     SettingsScreen(
                         viewModel = viewModel { SettingsViewModel(settingsRepository, app.connectionTester) },
                         backupViewModel = viewModel { BackupViewModel(app.backupRepository, app.contentResolver) },
+                        ingredientCount = ingredientCount,
+                        onIngredients = { navController.navigate(IngredientListRoute) },
                         onAbout = { navController.navigate(AboutRoute) },
                     )
                 }
