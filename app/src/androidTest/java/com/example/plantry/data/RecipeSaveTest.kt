@@ -115,14 +115,17 @@ class RecipeSaveTest {
     }
 
     @Test
-    fun save_update_addsAndDeletesPages() = runTest {
+    fun save_update_rearrangesThePages_thenAddsTheNewOne() = runTest {
         val lentils = existing("Linsen")
         val id = repository.save(RecipeSave(recipeId = null, draft = draft(line(lentils)), addPhoto = byteArrayOf(1)))
         store.add(id, byteArrayOf(2))
+        store.add(id, byteArrayOf(4))
 
-        repository.save(RecipeSave(recipeId = id, draft = draft(line(lentils)), addPhoto = byteArrayOf(3), deletedPages = setOf(0)))
+        repository.save(
+            RecipeSave(recipeId = id, draft = draft(line(lentils)), addPhoto = byteArrayOf(3), pages = listOf(PageEdit(2), PageEdit(1))),
+        )
 
-        assertEquals(listOf(2.toByte(), 3.toByte()), store.list(id).map { it.single() })
+        assertEquals(listOf<Byte>(4, 2, 3), store.list(id).map { it.single() })
     }
 
     @Test
@@ -163,8 +166,8 @@ private class MemoryPhotoStore : PhotoStore {
         if (failAdd) throw java.io.IOException("disk full")
         pages.getOrPut(recipeId) { mutableListOf() }.add(bytes)
     }
-    override fun delete(recipeId: Long, index: Int) {
-        pages[recipeId]?.removeAt(index)
+    override fun rewrite(recipeId: Long, pages: List<ByteArray>) {
+        this.pages[recipeId] = pages.toMutableList()
     }
     override fun deleteAll(recipeId: Long) {
         pages.remove(recipeId)

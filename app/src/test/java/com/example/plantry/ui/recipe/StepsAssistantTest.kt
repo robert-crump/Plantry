@@ -57,6 +57,7 @@ class StepsAssistantTest {
         model = { ScanModel.SONNET },
         text = { field },
         setText = { field = it },
+        pageCount = { pages.size },
         pages = { pages },
     )
 

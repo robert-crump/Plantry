@@ -14,8 +14,8 @@ interface PhotoStore {
     /** Appends [bytes] as the recipe's last page. */
     fun add(recipeId: Long, bytes: ByteArray)
 
-    /** Removes the page at [index] of [list]. */
-    fun delete(recipeId: Long, index: Int)
+    /** Replaces the recipe's pages by [pages], in that order; none removes them all. */
+    fun rewrite(recipeId: Long, pages: List<ByteArray>)
     fun deleteAll(recipeId: Long)
 }
 
@@ -48,8 +48,16 @@ class FilePhotoStore(private val dir: File) : PhotoStore {
         file(recipeId, next).writeBytes(bytes)
     }
 
-    override fun delete(recipeId: Long, index: Int) {
-        pages(recipeId).getOrNull(index)?.second?.delete()
+    /**
+     * Writes [pages] under numbers above the current ones first, then deletes the old files: a
+     * crash in between leaves pages twice rather than losing them.
+     */
+    override fun rewrite(recipeId: Long, pages: List<ByteArray>) {
+        dir.mkdirs()
+        val old = pages(recipeId)
+        val start = old.maxOfOrNull { it.first }?.plus(1) ?: 0
+        pages.forEachIndexed { i, bytes -> file(recipeId, start + i).writeBytes(bytes) }
+        old.forEach { it.second.delete() }
     }
 
     override fun deleteAll(recipeId: Long) {

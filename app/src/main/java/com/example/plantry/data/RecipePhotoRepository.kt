@@ -11,8 +11,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
-/** The photos of a recipe's cookbook pages, in order, as compressed JPEG bytes. */
-class RecipePhotoRepository(private val store: PhotoStore) {
+/** A stored page as the editor leaves it: the page at [original] of the stored ones, turned clockwise by [quarterTurns] × 90°. */
+data class PageEdit(val original: Int, val quarterTurns: Int = 0)
+
+/**
+ * The photos of a recipe's cookbook pages, in order, as compressed JPEG bytes. [rotate] turns a
+ * page's JPEG clockwise by a number of quarter turns.
+ */
+class RecipePhotoRepository(
+    private val store: PhotoStore,
+    private val rotate: (ByteArray, Int) -> ByteArray = ::rotateJpeg,
+) {
 
     /** Bumped on every change, so observers re-read their photos. */
     private val version = MutableStateFlow(0)
@@ -34,11 +43,21 @@ class RecipePhotoRepository(private val store: PhotoStore) {
         version.update { it + 1 }
     }
 
-    /** Removes the pages at [indexes] of [get]. */
-    suspend fun delete(recipeId: Long, indexes: Set<Int>) {
-        withContext(Dispatchers.IO) { indexes.sortedDescending().forEach { store.delete(recipeId, it) } }
+    /**
+     * Replaces the pages by [pages], in their order: a page left out is deleted, a turned one encoded
+     * again; the others keep their bytes.
+     */
+    suspend fun rewrite(recipeId: Long, pages: List<PageEdit>) {
+        withContext(Dispatchers.IO) {
+            val stored = store.list(recipeId)
+            store.rewrite(recipeId, pages.mapNotNull { page -> stored.getOrNull(page.original)?.let { turned(it, page.quarterTurns) } })
+        }
         version.update { it + 1 }
     }
+
+    /** [bytes] turned clockwise by [quarterTurns] × 90°, as they would be saved. */
+    suspend fun turned(bytes: ByteArray, quarterTurns: Int): ByteArray =
+        if (quarterTurns.mod(4) == 0) bytes else withContext(Dispatchers.Default) { rotate(bytes, quarterTurns) }
 
     suspend fun deleteAll(recipeId: Long) {
         withContext(Dispatchers.IO) { store.deleteAll(recipeId) }

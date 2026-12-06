@@ -556,8 +556,8 @@ class FakePhotoStore : PhotoStore {
         photos = photos + (recipeId to list(recipeId) + bytes)
     }
 
-    override fun delete(recipeId: Long, index: Int) {
-        photos = photos + (recipeId to list(recipeId).filterIndexed { i, _ -> i != index })
+    override fun rewrite(recipeId: Long, pages: List<ByteArray>) {
+        photos = photos + (recipeId to pages)
     }
 
     override fun deleteAll(recipeId: Long) {

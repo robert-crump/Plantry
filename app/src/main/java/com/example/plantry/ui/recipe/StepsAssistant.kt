@@ -35,7 +35,7 @@ data class StepsWork(
 
 /**
  * Has Claude fill the Zubereitung field ([text], [setText]): Kürzen condenses its text, Aus Fotos
- * lesen reads the method from the recipe's page photos ([pages]). The answer replaces the text
+ * lesen reads the method from the recipe's [pageCount] page photos ([pages]). The answer replaces the text
  * right away, so the unsaved editor is the preview; [undo] puts the text from before back.
  */
 class StepsAssistant(
@@ -46,7 +46,8 @@ class StepsAssistant(
     private val model: () -> ScanModel,
     private val text: () -> String,
     private val setText: (String) -> Unit,
-    private val pages: () -> List<ByteArray>,
+    private val pageCount: () -> Int,
+    private val pages: suspend () -> List<ByteArray>,
 ) {
     private val _state = MutableStateFlow(StepsWork())
     val state: StateFlow<StepsWork> = _state.asStateFlow()
@@ -62,13 +63,12 @@ class StepsAssistant(
 
     /** Aus Fotos lesen over all [pages] in order; text in the field is only replaced once [confirmed]. */
     fun readPhotos(confirmed: Boolean = false) {
-        val photos = pages()
-        if (photos.isEmpty()) return
+        if (pageCount() == 0) return
         if (!confirmed && text().isNotBlank()) {
             _state.update { it.copy(confirmReplace = true) }
             return
         }
-        run(StepsTask.READ_PHOTOS) { key, model -> reader.read(key, model, photos) }
+        run(StepsTask.READ_PHOTOS) { key, model -> reader.read(key, model, pages()) }
     }
 
     fun dismissReplace() {

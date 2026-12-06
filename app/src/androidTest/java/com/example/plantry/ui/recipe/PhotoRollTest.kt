@@ -2,9 +2,11 @@ package com.example.plantry.ui.recipe
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -41,13 +43,61 @@ class PhotoRollTest {
     }
 
     @Test
-    fun deleteMark_namesItsPhoto() {
+    fun deleteAndRotateMarks_nameTheirPhoto() {
         var deleted: Int? = null
-        compose.setContent { PhotoRoll(listOf(jpeg(Color.RED), jpeg(Color.BLUE)), onOpen = {}, onDelete = { deleted = it }) }
+        var rotated: Int? = null
+        compose.setContent { EditableRoll(onDelete = { deleted = it }, onRotate = { rotated = it }) }
 
         compose.onAllNodesWithContentDescription(resources.getString(R.string.photo_delete))[1].performClick()
+        compose.onAllNodesWithContentDescription(resources.getString(R.string.photo_rotate))[0].performClick()
 
         assertEquals(1, deleted)
+        assertEquals(0, rotated)
+    }
+
+    @Test
+    fun turnedPhoto_takesItsNewShape() {
+        compose.setContent { EditableRoll(quarterTurns = listOf(1, 0)) }
+
+        // 30 × 40 pages, 200dp high: the turned one is wider than high, the other narrower.
+        val photos = compose.onAllNodesWithContentDescription(resources.getString(R.string.recipe_photo))
+        val turned = photos[0].fetchSemanticsNode().size
+        val upright = photos[1].fetchSemanticsNode().size
+        assertTrue(turned.width > turned.height)
+        assertTrue(upright.width < upright.height)
+    }
+
+    @Test
+    fun talkBack_movesAPhotoRight_butNotTheLastOne() {
+        var moved: Pair<Int, Int>? = null
+        compose.setContent { EditableRoll(onMove = { from, to -> moved = from to to }) }
+        val right = resources.getString(R.string.photo_move_right)
+        val photos = compose.onAllNodesWithContentDescription(resources.getString(R.string.recipe_photo))
+
+        fun moveRight(index: Int) = photos[index].fetchSemanticsNode().config[SemanticsActions.CustomActions].find { it.label == right }
+
+        val action = moveRight(0)!!.action!!
+        compose.runOnIdle { action() }
+
+        assertEquals(0 to 1, moved)
+        assertEquals(null, moveRight(1))
+    }
+
+    @Composable
+    private fun EditableRoll(
+        quarterTurns: List<Int> = listOf(0, 0),
+        onDelete: (Int) -> Unit = {},
+        onRotate: (Int) -> Unit = {},
+        onMove: (Int, Int) -> Unit = { _, _ -> },
+    ) {
+        EditablePhotoRoll(
+            listOf(jpeg(Color.RED), jpeg(Color.BLUE)),
+            quarterTurns = quarterTurns,
+            onOpen = {},
+            onDelete = onDelete,
+            onRotate = onRotate,
+            onMove = onMove,
+        )
     }
 
     @Test

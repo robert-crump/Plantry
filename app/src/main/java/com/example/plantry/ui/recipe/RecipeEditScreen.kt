@@ -90,6 +90,7 @@ import com.example.plantry.data.LineAmount
 import com.example.plantry.data.LineUnit
 import com.example.plantry.data.NewIngredientFinder
 import com.example.plantry.data.Nutrition
+import com.example.plantry.data.PageEdit
 import com.example.plantry.data.PieceUnit
 import com.example.plantry.data.RecipePhotoRepository
 import com.example.plantry.data.RecipeRepository
@@ -149,9 +150,12 @@ data class RecipeEditUiState(
     val photoChanged: Boolean = false,
     /** The stored page photos of a saved recipe, in order. */
     val pages: List<ByteArray> = emptyList(),
-    /** Indexes of [pages] removed here; saving deletes them, discarding keeps them. */
-    val deletedPages: Set<Int> = emptySet(),
-    /** The index of [pages] waiting for "Löschen", if any. */
+    /**
+     * [pages] as rearranged here: removed, moved or turned. Saving stores them so, discarding keeps
+     * [pages]; null while untouched.
+     */
+    val pageEdits: List<PageEdit>? = null,
+    /** The index of [shownPages] waiting for "Löschen", if any. */
     val confirmDeletePage: Int? = null,
     /** The last photo could not be read from the camera or gallery. */
     val photoUnreadable: Boolean = false,
@@ -179,18 +183,38 @@ data class RecipeEditUiState(
 ) {
     /**
      * Closing would lose something: the form differs from [loadedForm], a photo was taken for a
-     * scan, or a page photo was removed.
+     * scan, or the page photos were removed, moved or turned.
      */
     val hasChanges: Boolean
-        get() = scanning || photoChanged || deletedPages.isNotEmpty() || form != loadedForm
+        get() = scanning || photoChanged || pagesChanged || form != loadedForm
 
-    /** The indexes of [pages] still shown, in order. */
-    val shownPages: List<Int>
-        get() = pages.indices.filterNot { it in deletedPages }
+    /** The page photos shown, in order: [pageEdits], or else [pages] as stored. */
+    val shownPages: List<PageEdit>
+        get() = pageEdits ?: pages.indices.map { PageEdit(it) }
 
-    /** The photos of [shownPages], in order. */
+    /** [shownPages] differ from [pages] as stored. */
+    val pagesChanged: Boolean
+        get() = pageEdits != null && pageEdits != pages.indices.map { PageEdit(it) }
+
+    /** The photos of [shownPages], in order, not yet turned. */
     val shownPhotos: List<ByteArray>
-        get() = shownPages.map { pages[it] }
+        get() = shownPages.map { pages[it.original] }
+
+    /** Without the page at [index] of [shownPages]. */
+    fun withPageRemoved(index: Int): RecipeEditUiState =
+        copy(pageEdits = shownPages.filterIndexed { i, _ -> i != index })
+
+    /** With the page at [index] of [shownPages] turned 90° clockwise further; four turns are none. */
+    fun withPageTurned(index: Int): RecipeEditUiState =
+        copy(pageEdits = shownPages.mapIndexed { i, page -> if (i == index) page.copy(quarterTurns = (page.quarterTurns + 1) % 4) else page })
+
+    /** With the page at [from] of [shownPages] moved to [to]. */
+    fun withPageMoved(from: Int, to: Int): RecipeEditUiState {
+        val pages = shownPages.toMutableList()
+        if (from !in pages.indices || to !in pages.indices) return this
+        pages.add(to, pages.removeAt(from))
+        return copy(pageEdits = pages)
+    }
 }
 
 /** What uses Claude here; each waits until Claude is set up, see [RecipeEditViewModel.useClaude]. */
@@ -249,7 +273,7 @@ class RecipeEditViewModel(
     private val _state = MutableStateFlow(RecipeEditUiState())
     val state: StateFlow<RecipeEditUiState> = _state.asStateFlow()
 
-    /** Kürzen and Aus Fotos lesen on the Zubereitung field; the photos are the pages still shown. */
+    /** Kürzen and Aus Fotos lesen on the Zubereitung field; the photos are the pages shown, as they would be saved. */
     val steps = StepsAssistant(
         scope = viewModelScope,
         condenser = stepsCondenser,
@@ -258,7 +282,11 @@ class RecipeEditViewModel(
         model = { settings.settings.value.scanModel },
         text = { _state.value.form.steps },
         setText = { text -> _state.update { it.copy(form = it.form.copy(steps = text)) } },
-        pages = { _state.value.shownPhotos },
+        pageCount = { _state.value.shownPages.size },
+        pages = {
+            val state = _state.value
+            state.shownPages.map { photos.turned(state.pages[it.original], it.quarterTurns) }
+        },
     )
 
     /** The key entered while a Claude feature waits; once it is stored, that feature runs. */
@@ -525,7 +553,7 @@ class RecipeEditViewModel(
         }
     }
 
-    /** Asks before removing the page photo at [index] of [RecipeEditUiState.pages]. */
+    /** Asks before removing the page photo at [index] of [RecipeEditUiState.shownPages]. */
     fun requestDeletePage(index: Int) {
         _state.update { it.copy(confirmDeletePage = index) }
     }
@@ -534,8 +562,18 @@ class RecipeEditViewModel(
     fun deletePage() {
         _state.update { state ->
             val index = state.confirmDeletePage ?: return@update state
-            state.copy(deletedPages = state.deletedPages + index, confirmDeletePage = null)
+            state.withPageRemoved(index).copy(confirmDeletePage = null)
         }
+    }
+
+    /** Turns the page photo at [index] of [RecipeEditUiState.shownPages] by 90° clockwise; saving stores it so. */
+    fun rotatePage(index: Int) {
+        _state.update { it.withPageTurned(index) }
+    }
+
+    /** Moves the page photo at [from] of [RecipeEditUiState.shownPages] to [to]; saving stores the order. */
+    fun movePage(from: Int, to: Int) {
+        _state.update { it.withPageMoved(from, to) }
     }
 
     fun dismissDeletePage() {
@@ -680,7 +718,7 @@ class RecipeEditViewModel(
             newIngredients = state.form.newIngredientsToCreate(),
             aliases = state.form.aliasesToLearn(),
             addPhoto = state.photo?.takeIf { state.photoChanged },
-            deletedPages = state.deletedPages,
+            pages = state.pageEdits.takeIf { state.pagesChanged },
             bookPage = BookPage(draft.source, draft.page).takeIf { state.scanning },
         )
         viewModelScope.launch {
@@ -825,12 +863,15 @@ fun RecipeEditScreen(
             }
             val shownPages = state.shownPages
             if (shownPages.isNotEmpty()) {
-                // "x" removes a page when saved.
-                PhotoRoll(
+                // Removed, turned and moved pages are stored so only when saved.
+                EditablePhotoRoll(
                     state.shownPhotos,
+                    quarterTurns = shownPages.map { it.quarterTurns },
                     onOpen = { openPage = it },
+                    onDelete = viewModel::requestDeletePage,
+                    onRotate = viewModel::rotatePage,
+                    onMove = viewModel::movePage,
                     modifier = Modifier.padding(vertical = 8.dp),
-                    onDelete = { viewModel.requestDeletePage(shownPages[it]) },
                 )
                 HorizontalDivider()
             }
@@ -970,7 +1011,13 @@ fun RecipeEditScreen(
 
         val shownPhotos = state.shownPhotos
         openPage?.takeIf { it in shownPhotos.indices }?.let { page ->
-            PhotoViewer(shownPhotos, page, onPageChange = { openPage = it }, onClose = { openPage = null })
+            PhotoViewer(
+                shownPhotos,
+                page,
+                onPageChange = { openPage = it },
+                onClose = { openPage = null },
+                quarterTurns = state.shownPages.map { it.quarterTurns },
+            )
         }
 
         if (state.confirmDeletePage != null) {

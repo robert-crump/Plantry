@@ -19,8 +19,8 @@ data class RecipeSave(
     val aliases: List<Pair<String, Long>> = emptyList(),
     /** A page photo to append, as compressed JPEG. */
     val addPhoto: ByteArray? = null,
-    /** Indexes of the stored page photos to delete. */
-    val deletedPages: Set<Int> = emptySet(),
+    /** The stored page photos as they should be after saving, in order; null leaves them as they are. */
+    val pages: List<PageEdit>? = null,
     /** Set when the recipe was scanned: its book is remembered for the next scan, see [BookSession]. */
     val bookPage: BookPage? = null,
 )
@@ -59,8 +59,8 @@ class RecipeRepository(
             save.recipeId?.also { update(it, draft) } ?: create(draft)
         }
         try {
+            save.pages?.let { photos.rewrite(id, it) }
             save.addPhoto?.let { photos.add(id, it) }
-            if (save.deletedPages.isNotEmpty()) photos.delete(id, save.deletedPages)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

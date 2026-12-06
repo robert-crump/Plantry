@@ -49,11 +49,32 @@ class FilePhotoStoreTest {
     }
 
     @Test
-    fun add_afterADeletedPage_goesLast() {
+    fun rewrite_replacesThePagesInTheirNewOrder_andKeepsOtherRecipes() {
+        listOf<Byte>(1, 2, 3).forEach { store.add(12, byteArrayOf(it)) }
+        store.add(120, byteArrayOf(9))
+
+        store.rewrite(12, listOf(byteArrayOf(3), byteArrayOf(1)))
+
+        assertEquals(listOf<Byte>(3, 1), store.list(12).map { it.single() })
+        assertEquals(listOf<Byte>(9), store.list(120).map { it.single() })
+        // Written after the old pages, so a crash between could only leave pages twice.
+        assertEquals(setOf("12-3.jpg", "12-4.jpg", "120-0.jpg"), names())
+    }
+
+    @Test
+    fun rewrite_withNoPages_removesThemAll() {
+        store.add(12, byteArrayOf(1))
+
+        store.rewrite(12, emptyList())
+
+        assertTrue(store.list(12).isEmpty())
+    }
+
+    @Test
+    fun add_afterARewrite_goesLast() {
         listOf<Byte>(1, 2, 3).forEach { store.add(12, byteArrayOf(it)) }
 
-        store.delete(12, 2)
-        store.delete(12, 0)
+        store.rewrite(12, listOf(byteArrayOf(2)))
         store.add(12, byteArrayOf(4))
 
         assertEquals(listOf<Byte>(2, 4), store.list(12).map { it.single() })

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,8 +61,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -81,16 +84,18 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import com.example.plantry.R
+import com.example.plantry.data.turned
+import com.example.plantry.ui.DraggableRow
 import java.io.File
 
 /**
- * The recipe photo, fitted into the available space. Pinch to zoom, drag to pan once zoomed
- * (so a parent can still scroll), double-tap to zoom in or reset. [onZoomedChange] tells whether it
- * is zoomed in.
+ * The recipe photo, turned clockwise by [quarterTurns] × 90° and fitted into the available space.
+ * Pinch to zoom, drag to pan once zoomed (so a parent can still scroll), double-tap to zoom in or
+ * reset. [onZoomedChange] tells whether it is zoomed in.
  */
 @Composable
-fun ZoomablePhoto(bytes: ByteArray, modifier: Modifier = Modifier, onZoomedChange: (Boolean) -> Unit = {}) {
-    val bitmap = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } ?: return
+fun ZoomablePhoto(bytes: ByteArray, modifier: Modifier = Modifier, quarterTurns: Int = 0, onZoomedChange: (Boolean) -> Unit = {}) {
+    val bitmap = rememberPhoto(bytes, quarterTurns) ?: return
     var scale by remember(bytes) { mutableFloatStateOf(1f) }
     var offset by remember(bytes) { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -140,11 +145,17 @@ fun ZoomablePhoto(bytes: ByteArray, modifier: Modifier = Modifier, onZoomedChang
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
+/** The JPEG [bytes] decoded and turned clockwise by [quarterTurns] × 90°; null when unreadable. */
+@Composable
+private fun rememberPhoto(bytes: ByteArray, quarterTurns: Int): ImageBitmap? = remember(bytes, quarterTurns) {
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.turned(quarterTurns)?.asImageBitmap()
+}
+
 /**
  * The recipe's photos side by side, each [PHOTO_CARD_HEIGHT] tall and as wide as its own shape, so
  * neither a portrait nor a landscape page leaves empty bars; a panorama wider than the screen is
  * cropped at the sides. A tap opens [onOpen] with the photo's index. With [onAdd], a "Foto
- * hinzufügen" tile ends the roll; with [onDelete], each photo has an "x" at its top right.
+ * hinzufügen" tile ends the roll.
  */
 @Composable
 fun PhotoRoll(
@@ -153,7 +164,6 @@ fun PhotoRoll(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     onAdd: (() -> Unit)? = null,
-    onDelete: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val maxCardWidth = maxWidth - 32.dp
@@ -163,39 +173,96 @@ fun PhotoRoll(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(photos) { index, bytes ->
-                PhotoCard(bytes, maxCardWidth, onClick = { onOpen(index) }, onDelete = onDelete?.let { { it(index) } })
+                PhotoCard(bytes, quarterTurns = 0, maxCardWidth, onClick = { onOpen(index) })
             }
             if (onAdd != null) item { AddPhotoTile(onAdd) }
         }
     }
 }
 
+/**
+ * The [photos] like a [PhotoRoll], each turned clockwise by its [quarterTurns] × 90°, to rearrange
+ * before saving: an "x" at each photo's top right calls [onDelete], a turn mark at its bottom right
+ * [onRotate], both with the photo's index. A long press picks a photo up to drag it elsewhere
+ * ([onMove]).
+ */
 @Composable
-private fun PhotoCard(bytes: ByteArray, maxWidth: Dp, onClick: () -> Unit, onDelete: (() -> Unit)?) {
-    val bitmap = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } ?: return
+fun EditablePhotoRoll(
+    photos: List<ByteArray>,
+    quarterTurns: List<Int>,
+    onOpen: (Int) -> Unit,
+    onDelete: (Int) -> Unit,
+    onRotate: (Int) -> Unit,
+    onMove: (from: Int, to: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val maxCardWidth = maxWidth - 32.dp
+        DraggableRow(
+            items = photos.indices.toList(),
+            onMove = onMove,
+            moveLeftLabel = stringResource(R.string.photo_move_left),
+            moveRightLabel = stringResource(R.string.photo_move_right),
+            spacing = 8.dp,
+            padding = 16.dp,
+            liftShape = PHOTO_CARD_SHAPE,
+        ) { index, actions ->
+            PhotoCard(
+                photos[index],
+                quarterTurns[index],
+                maxCardWidth,
+                onClick = { onOpen(index) },
+                actions = actions,
+                onDelete = { onDelete(index) },
+                onRotate = { onRotate(index) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoCard(
+    bytes: ByteArray,
+    quarterTurns: Int,
+    maxWidth: Dp,
+    onClick: () -> Unit,
+    actions: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    onRotate: (() -> Unit)? = null,
+) {
+    val bitmap = rememberPhoto(bytes, quarterTurns) ?: return
     val width = (PHOTO_CARD_HEIGHT * bitmap.width.toFloat() / bitmap.height).coerceAtMost(maxWidth)
-    Box(Modifier.size(width, PHOTO_CARD_HEIGHT).clip(RoundedCornerShape(16.dp))) {
+    Box(Modifier.size(width, PHOTO_CARD_HEIGHT).clip(PHOTO_CARD_SHAPE)) {
         Image(
             bitmap = bitmap,
             contentDescription = stringResource(R.string.recipe_photo),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(onClickLabel = stringResource(R.string.photo_enlarge), onClick = onClick),
+                .clickable(onClickLabel = stringResource(R.string.photo_enlarge), onClick = onClick)
+                .then(actions),
         )
         if (onDelete != null) {
-            // A small mark on a scrim, with the usual 48dp to tap.
-            IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd)) {
-                Box(
-                    Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.photo_delete), Modifier.size(16.dp), tint = Color.White)
-                }
-            }
+            PhotoCardMark(Icons.Filled.Close, stringResource(R.string.photo_delete), onDelete, Modifier.align(Alignment.TopEnd))
+        }
+        if (onRotate != null) {
+            PhotoCardMark(Icons.Filled.Rotate90DegreesCw, stringResource(R.string.photo_rotate), onRotate, Modifier.align(Alignment.BottomEnd))
+        }
+    }
+}
+
+/** A small mark on a scrim, with the usual 48dp to tap. */
+@Composable
+private fun PhotoCardMark(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, Modifier.size(16.dp), tint = Color.White)
         }
     }
 }
@@ -226,15 +293,23 @@ private fun AddPhotoTile(onClick: () -> Unit) {
 }
 
 private val PHOTO_CARD_HEIGHT = 200.dp
+private val PHOTO_CARD_SHAPE = RoundedCornerShape(16.dp)
 private val ADD_TILE_WIDTH = 150.dp
 
 /**
  * The photos over the whole screen, bottom bar included, on black, starting at [page]: swipe for
  * the next page, pinch or double-tap to zoom; while zoomed a drag pans instead. Dots at the bottom
- * show the page. The close button and Back dismiss it; [onPageChange] follows the swipes.
+ * show the page. The close button and Back dismiss it; [onPageChange] follows the swipes. Each photo
+ * is turned clockwise by its [quarterTurns] × 90°, none without.
  */
 @Composable
-fun PhotoViewer(photos: List<ByteArray>, page: Int, onPageChange: (Int) -> Unit, onClose: () -> Unit) {
+fun PhotoViewer(
+    photos: List<ByteArray>,
+    page: Int,
+    onPageChange: (Int) -> Unit,
+    onClose: () -> Unit,
+    quarterTurns: List<Int> = emptyList(),
+) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -251,7 +326,12 @@ fun PhotoViewer(photos: List<ByteArray>, page: Int, onPageChange: (Int) -> Unit,
         var zoomed by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { index ->
-                ZoomablePhoto(photos[index], Modifier.fillMaxSize(), onZoomedChange = { if (index == pager.currentPage) zoomed = it })
+                ZoomablePhoto(
+                    photos[index],
+                    Modifier.fillMaxSize(),
+                    quarterTurns = quarterTurns.getOrElse(index) { 0 },
+                    onZoomedChange = { if (index == pager.currentPage) zoomed = it },
+                )
             }
             if (photos.size > 1) {
                 PageDots(
