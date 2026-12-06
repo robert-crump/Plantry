@@ -17,11 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.FilterAlt as OutlinedFilterAlt
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,10 +75,9 @@ import com.example.plantry.data.settings.Settings
 import com.example.plantry.ui.AppBarSearchField
 import com.example.plantry.ui.FabMenu
 import com.example.plantry.ui.FabMenuAction
+import com.example.plantry.ui.ActiveFilterRow
 import com.example.plantry.ui.FabScrim
-import com.example.plantry.ui.FilterRow
-import com.example.plantry.ui.FilterRows
-import com.example.plantry.ui.RemovableChip
+import com.example.plantry.ui.FilterButton
 import com.example.plantry.ui.ScrollToTopOnChange
 import com.example.plantry.ui.SortMenu
 import com.example.plantry.ui.SnackbarBelowFab
@@ -371,19 +366,6 @@ fun RecipeListScreen(
     }
 }
 
-/** Opens the filter sheet; filled with a badge counting every filter that is on. */
-@Composable
-private fun FilterButton(chosen: Int, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        BadgedBox(badge = { if (chosen > 0) Badge { Text("$chosen") } }) {
-            Icon(
-                if (chosen > 0) Icons.Filled.FilterAlt else Icons.Outlined.OutlinedFilterAlt,
-                contentDescription = stringResource(R.string.recipe_filter_ingredients),
-            )
-        }
-    }
-}
-
 /**
  * The filters that are on, in the order they were switched on, one tap switching one off; under
  * them "256 Rezepte" or "54/256 Rezepte". While searching only the number of matches, since the
@@ -397,16 +379,8 @@ private fun FilterBar(state: RecipeListUiState, onToggle: (RecipeChip) -> Unit) 
     }
     val active = state.activeChips
     Column(Modifier.padding(top = 4.dp)) {
-        if (active.isNotEmpty()) {
-            FilterRows(
-                listOf<FilterRow> {
-                    active.forEach { chip ->
-                        val label = chip.label(state.ingredientNames)
-                        RemovableChip(label, stringResource(R.string.recipe_filter_remove, label)) { onToggle(chip) }
-                    }
-                },
-            )
-        }
+        val labels = active.map { it.label(state.ingredientNames) }
+        ActiveFilterRow(labels) { onToggle(active[it]) }
         CountLine(
             if (active.isNotEmpty()) {
                 pluralStringResource(R.plurals.recipes_count_filtered, state.recipeCount, state.items.size, state.recipeCount)

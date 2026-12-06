@@ -30,6 +30,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,7 +59,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.plantry.R
 import com.example.plantry.ui.AppBarSearchField
 import com.example.plantry.ui.FastScrollbar
-import com.example.plantry.ui.FilterRows
+import com.example.plantry.ui.ActiveFilterRow
+import com.example.plantry.ui.FilterButton
+import com.example.plantry.ui.FilterSection
+import com.example.plantry.ui.FilterSheetPage
 import com.example.plantry.ui.HideOnScrollFab
 import com.example.plantry.ui.ScrollToTopOnChange
 import com.example.plantry.ui.SortMenu
@@ -131,6 +136,11 @@ class IngredientListViewModel(
 
     fun toggleChip(chip: IngredientChip) = chips.update { it.toggle(chip) }
 
+    /** The filter sheet's reset: the list opens with no chip on. */
+    fun clearChips() {
+        chips.value = ChipSelection()
+    }
+
     fun setSort(value: IngredientSort) {
         sort.value = value
     }
@@ -176,6 +186,7 @@ fun IngredientListScreen(
     // Only tapping the search icon opens the keyboard, not coming back to an open search.
     var focusSearch by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = search != null) { viewModel.closeSearch() }
+    var filterOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -204,6 +215,7 @@ fun IngredientListScreen(
                             IconButton(onClick = { focusSearch = true; viewModel.openSearch() }) {
                                 Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.ingredient_search))
                             }
+                            FilterButton(it.chips.active.size) { filterOpen = true }
                         } else if (search.isNotEmpty()) {
                             IconButton(onClick = { viewModel.setSearch(""); searchFocus.requestFocus() }) {
                                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.recipe_search_clear))
@@ -244,15 +256,8 @@ fun IngredientListScreen(
                 // The filters scroll away with the list.
                 item(key = "filters") {
                     Column {
-                        FilterRows(
-                            listOf {
-                                IngredientChip.entries.forEach { chip ->
-                                    ToggleChip(stringResource(chip.label), selected = chip in current.chips.active) {
-                                        viewModel.toggleChip(chip)
-                                    }
-                                }
-                            },
-                        )
+                        val active = current.chips.active
+                        ActiveFilterRow(active.map { stringResource(it.label) }) { viewModel.toggleChip(active[it]) }
                         CountRow(current)
                     }
                 }
@@ -293,10 +298,38 @@ fun IngredientListScreen(
                 modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(bottom = FabClearance),
             )
         }
+        if (filterOpen) {
+            IngredientFilterSheet(current, viewModel::toggleChip, viewModel::clearChips, onDismiss = { filterOpen = false })
+        }
     }
 }
 
 private val FabClearance = 88.dp
+
+/** The nutrient chips; taps apply at once, the button shows how many ingredients are left. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IngredientFilterSheet(
+    state: IngredientListUiState,
+    onToggle: (IngredientChip) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FilterSheetPage(
+            canReset = state.chips.active.isNotEmpty(),
+            onReset = onReset,
+            showLabel = pluralStringResource(R.plurals.ingredient_filter_show, state.ingredients.size, state.ingredients.size),
+            onDone = onDismiss,
+        ) {
+            FilterSection(stringResource(R.string.ingredient_filter_section)) {
+                IngredientChip.entries.forEach { chip ->
+                    ToggleChip(stringResource(chip.label), selected = chip in state.chips.active) { onToggle(chip) }
+                }
+            }
+        }
+    }
+}
 
 /**
  * "212 Zutaten" or "90/213 Zutaten", while a chip is on with the grams from which an ingredient

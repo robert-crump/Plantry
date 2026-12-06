@@ -1,10 +1,7 @@
 package com.example.plantry.ui.recipe
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,8 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,6 +43,8 @@ import com.example.plantry.R
 import com.example.plantry.data.Ingredient
 import com.example.plantry.data.IngredientSuggestions
 import com.example.plantry.data.RecipeChip
+import com.example.plantry.ui.FilterSection
+import com.example.plantry.ui.FilterSheetPage
 import com.example.plantry.ui.ToggleChip
 import com.example.plantry.ui.cooklog.label
 
@@ -80,7 +77,6 @@ internal fun RecipeFilterSheet(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterOverview(
     state: RecipeListUiState,
@@ -90,26 +86,20 @@ private fun FilterOverview(
     onDone: () -> Unit,
 ) {
     val active = state.activeChips
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.recipe_filter_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (state.canReset) {
-                IconButton(onClick = onReset) {
-                    Icon(Icons.Filled.RestartAlt, contentDescription = stringResource(R.string.recipe_filter_reset))
-                }
-            }
-        }
-        Section(stringResource(R.string.recipe_filter_section_dish)) {
+    FilterSheetPage(
+        canReset = state.canReset,
+        onReset = onReset,
+        showLabel = pluralStringResource(R.plurals.recipe_filter_show, state.items.size, state.items.size),
+        onDone = onDone,
+    ) {
+        FilterSection(stringResource(R.string.recipe_filter_section_dish)) {
             RecipeChip.DISHES.forEach { chip -> ToggleChip(stringResource(chip.dish.label), chip in active) { onToggle(chip) } }
         }
-        Section(stringResource(R.string.recipe_filter_section_time)) {
+        FilterSection(stringResource(R.string.recipe_filter_section_time)) {
             ToggleChip(stringResource(R.string.recipe_filter_quick), RecipeChip.QUICK in active) { onToggle(RecipeChip.QUICK) }
             ToggleChip(stringResource(R.string.recipe_filter_easy), RecipeChip.EASY in active) { onToggle(RecipeChip.EASY) }
         }
-        Section(stringResource(R.string.recipe_filter_section_highlights)) {
+        FilterSection(stringResource(R.string.recipe_filter_section_highlights)) {
             RecipeChip.HIGHLIGHTS.forEach { chip -> ToggleChip(stringResource(chip.highlight.label), chip in active) { onToggle(chip) } }
         }
         val chosen = active.filterIsInstance<RecipeChip.WithIngredient>().mapNotNull { state.ingredientNames[it.ingredientId] }
@@ -128,18 +118,6 @@ private fun FilterOverview(
             )
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
-        Button(onClick = onDone, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Text(pluralStringResource(R.plurals.recipe_filter_show, state.items.size, state.items.size))
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Section(title: String, chips: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
     }
 }
 
