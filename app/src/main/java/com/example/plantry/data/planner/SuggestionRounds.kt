@@ -16,7 +16,6 @@ class SuggestionRounds(
 
     /**
      * Up to [count] recipe ids, none of them in [planned]; fewer only if there aren't enough recipes.
-     * The week planner asks for fewer than the default [count] once some are ticked: those stay.
      * When too few unseen recipes are left, they are topped up from all recipes and the exclusion
      * starts over with this round.
      */

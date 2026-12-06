@@ -72,6 +72,8 @@ import com.example.plantry.ui.cooklog.RecipeSearchScreen
 import com.example.plantry.ui.cooklog.RecipeSearchViewModel
 import com.example.plantry.ui.discover.DiscoverScreen
 import com.example.plantry.ui.discover.DiscoverViewModel
+import com.example.plantry.ui.discover.ScheduleScreen
+import com.example.plantry.ui.discover.ScheduleViewModel
 import com.example.plantry.ui.ingredient.IngredientDetailScreen
 import com.example.plantry.ui.ingredient.IngredientDetailViewModel
 import com.example.plantry.ui.ingredient.IngredientListScreen
@@ -92,8 +94,6 @@ import com.example.plantry.ui.stats.StatsScreen
 import com.example.plantry.ui.stats.StatsViewModel
 import com.example.plantry.ui.suggest.SuggestionsScreen
 import com.example.plantry.ui.suggest.SuggestionsViewModel
-import com.example.plantry.ui.suggest.WeekPlannerScreen
-import com.example.plantry.ui.suggest.WeekPlannerViewModel
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -112,9 +112,9 @@ data class SuggestionsRoute(val skipRecipeId: Long? = null, val proposalEventId:
 @Serializable
 object DiscoverRoute
 
-/** "Woche planen", from Entdecken: pick main dishes, then their days; saving hands them to Speiseplan. */
+/** "Rezepte terminieren": a day for each recipe ticked on Entdecken (in tick order) in this or [nextWeek]; saving hands them to Speiseplan. */
 @Serializable
-object WeekPlanRoute
+data class ScheduleRoute(val recipeIds: List<Long>, val nextWeek: Boolean)
 
 /** Saved-state keys with which the week planner hands its recipes and days (epoch days), index by index, back to Speiseplan. */
 private const val JUST_PLANNED_WEEK_IDS = "justPlannedWeekIds"
@@ -289,16 +289,14 @@ fun PlantryNavHost(
     LaunchedEffect(otherSuggestionsThan) {
         if (otherSuggestionsThan != null) navController.navigate(SuggestionsRoute(otherSuggestionsThan, proposalEventId))
     }
-    // "Plane deine nächste Woche": the week planner on top of Entdecken with "Nächste Woche" chosen,
-    // so Back shows next week's list.
+    // "Plane deine nächste Woche": Entdecken with "Nächste Woche" chosen.
     LaunchedEffect(planWeek) {
         if (planWeek) {
             navController.navigate(DiscoverRoute) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
             }
-            navController.currentBackStackEntry?.savedStateHandle?.set(DiscoverViewModel.NEXT_WEEK, true)
-            navController.navigate(WeekPlanRoute)
+            navController.currentBackStackEntry?.savedStateHandle?.let { DiscoverViewModel.showWeek(it, nextWeek = true) }
         }
     }
     LifecycleResumeEffect(Unit) {
@@ -326,9 +324,9 @@ fun PlantryNavHost(
                                     launchSingleTop = true
                                     restoreState = true
                                 }
-                                // Entdecken keeps its stack (an open week planner) but opens on "Diese Woche".
+                                // Entdecken keeps its stack (an open "Rezepte terminieren") and opens on "Diese Woche" unless recipes are ticked.
                                 if (top == TopLevelDestination.DISCOVER) {
-                                    navController.getBackStackEntry<DiscoverRoute>().savedStateHandle[DiscoverViewModel.NEXT_WEEK] = false
+                                    DiscoverViewModel.showThisWeekUnlessTicked(navController.getBackStackEntry<DiscoverRoute>().savedStateHandle)
                                 }
                             },
                             icon = { Icon(top.icon, contentDescription = null) },
@@ -441,19 +439,19 @@ fun PlantryNavHost(
                         },
                     )
                 }
-                composable<WeekPlanRoute> {
-                    WeekPlannerScreen(
+                composable<ScheduleRoute> { entry ->
+                    val route = entry.toRoute<ScheduleRoute>()
+                    ScheduleScreen(
                         viewModel = viewModel {
-                            WeekPlannerViewModel(
-                                app.recipeSuggester,
-                                app.mealPlan,
+                            ScheduleViewModel(
                                 recipeRepository,
                                 ingredientRepository,
                                 cookLogRepository,
+                                app.mealPlan,
                                 settingsRepository.settings,
-                                // The week Entdecken shows, read once: the planner has no toggle of its own.
-                                nextWeek = navController.getBackStackEntry<DiscoverRoute>()
-                                    .savedStateHandle.get<Boolean>(DiscoverViewModel.NEXT_WEEK) ?: false,
+                                route.recipeIds,
+                                route.nextWeek,
+                                createSavedStateHandle(),
                             )
                         },
                         onBack = { navController.popBackStack() },
@@ -465,7 +463,7 @@ fun PlantryNavHost(
                                 handle[JUST_PLANNED_WEEK_DAYS] = plans.values.map { it.toEpochDay() }.toLongArray()
                                 handle[JUST_PLANNED_WEEK_IDS] = plans.keys.toLongArray()
                             }
-                            // Speiseplan is the start, always below; Entdecken goes with the planner and starts afresh.
+                            // Speiseplan is the start, always below; Entdecken goes too and starts afresh, without ticks.
                             navController.popBackStack<CookingRoute>(inclusive = false)
                         },
                     )
@@ -483,8 +481,7 @@ fun PlantryNavHost(
                                 createSavedStateHandle(),
                             )
                         },
-                        onPlanWeek = { navController.navigate(WeekPlanRoute) },
-                        onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
+                        onNext = { ids, nextWeek -> navController.navigate(ScheduleRoute(ids, nextWeek)) },
                         onOpenRecipes = {
                             navController.navigate(TopLevelDestination.RECIPES.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }

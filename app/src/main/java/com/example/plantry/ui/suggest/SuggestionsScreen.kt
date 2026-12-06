@@ -54,8 +54,8 @@ import com.example.plantry.data.planner.SuggestionRounds
 import com.example.plantry.data.planner.WeekPlants
 import com.example.plantry.data.planner.plantPointsGoalReachedWith
 import com.example.plantry.data.settings.Settings
+import com.example.plantry.ui.cooklog.NewPlantPointsScore
 import com.example.plantry.ui.cooklog.PlanDatePickerDialog
-import com.example.plantry.ui.cooklog.PlantPointsScore
 import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.cooklog.WeekPlantPointsScore
 import com.example.plantry.ui.recipe.CompactCookingTimeChip
@@ -69,7 +69,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import kotlin.math.roundToInt
 
 /** A suggested recipe as its card shows it. */
 data class SuggestionCard(
@@ -229,7 +228,7 @@ fun SuggestionsScreen(
                         thresholds,
                         onClick = { onRecipeClick(card.recipeId) },
                         leading = { PlanButton(onClick = { confirmId = card.recipeId }) },
-                        plantPoints = { NewPlantPointsScore(card, current.reachesGoal(card)) },
+                        plantPoints = { SuggestionPlantPoints(card, current.reachesGoal(card)) },
                     )
                 }
                 current.boost?.let { card ->
@@ -246,7 +245,7 @@ fun SuggestionsScreen(
                             thresholds,
                             onClick = { onRecipeClick(card.recipeId) },
                             leading = { PlanButton(onClick = { confirmId = card.recipeId }) },
-                            plantPoints = { NewPlantPointsScore(card, current.reachesGoal(card)) },
+                            plantPoints = { SuggestionPlantPoints(card, current.reachesGoal(card)) },
                         )
                     }
                 }
@@ -274,22 +273,13 @@ private fun PlanButton(onClick: () -> Unit) {
 
 /** The plant points [card] would add to its week, e.g. "+4", green when they [reachGoal]. */
 @Composable
-internal fun NewPlantPointsScore(card: SuggestionCard, reachGoal: Boolean) {
-    val points = card.newPlantPoints.roundToInt()
-    PlantPointsScore(
-        text = "+$points",
-        description = stringResource(
-            if (points == 1) R.string.suggest_new_plant_points_one else R.string.suggest_new_plant_points_other,
-            points,
-        ),
-        reached = reachGoal,
-        modifier = Modifier.padding(start = 8.dp),
-    )
+private fun SuggestionPlantPoints(card: SuggestionCard, reachGoal: Boolean) {
+    NewPlantPointsScore(card.newPlantPoints, R.plurals.suggest_new_plant_points, reachGoal, Modifier.padding(start = 8.dp))
 }
 
 /**
- * The compact suggestion card of Zufallsrezept and the week planner: [leading] (the calendar button or
- * a tick circle), centred beside the title on one line and [plantPoints] if given, then the hero values and the cooking
+ * The compact suggestion card of Zufallsrezept: [leading] (the calendar button),
+ * centred beside the title on one line and [plantPoints] if given, then the hero values and the cooking
  * time. Tapping the card opens the recipe ([onClick]).
  */
 @Composable

@@ -316,13 +316,10 @@
     <string name="suggest_boost">Booste Deine Pflanzenpunkte:</string>
     <string name="suggest_none">Keine weiteren Rezepte für Vorschläge.</string>
     <string name="suggest_planned">%1$s geplant</string>
-    <string name="suggest_new_plant_points_one">%1$d neuer Pflanzenpunkt für diese Woche</string>
-    <string name="suggest_new_plant_points_other">%1$d neue Pflanzenpunkte für diese Woche</string>
-    <string name="week_plan_title_this">Diese Woche planen</string>
-    <string name="week_plan_title_next">Nächste Woche planen</string>
-    <string name="week_plan_dates_title">Termine festlegen</string>
-    <string name="week_plan_next">Weiter (%1$d)</string>
-    <string name="week_plan_tick">Für die Woche auswählen</string>
+    <plurals name="suggest_new_plant_points">
+        <item quantity="one">%d neuer Pflanzenpunkt für diese Woche</item>
+        <item quantity="other">%d neue Pflanzenpunkte für diese Woche</item>
+    </plurals>
     <plurals name="week_plan_saved">
         <item quantity="one">%1$d Rezept geplant</item>
         <item quantity="other">%1$d Rezepte geplant</item>
@@ -505,7 +502,6 @@
     <!-- Navigation -->
     <string name="nav_cooking">Speiseplan</string>
     <string name="nav_discover">Entdecken</string>
-    <string name="discover_plan_week_summary">Hauptgerichte für die Woche aussuchen und auf die Tage verteilen</string>
     <string name="discover_more_plants_title">Mehr Pflanzen diese Woche</string>
     <string name="discover_more_plants_title_next">Mehr Pflanzen nächste Woche</string>
     <string name="discover_more_plants_empty">Für diese Woche bringt kein Hauptgericht neue Pflanzen</string>
@@ -513,8 +509,23 @@
     <string name="discover_week_next">Nächste Woche</string>
     <string name="discover_no_main_dishes">Noch keine Hauptgerichte. Lege welche unter Rezepte an, dann zeigt Entdecken hier, welche der Woche neue Pflanzen bringen.</string>
     <string name="discover_to_recipes">Zu den Rezepten</string>
-    <string name="discover_new_plant_points">%1$s neue Pflanzenpunkte für diese Woche</string>
-    <string name="discover_new_plant_points_next">%1$s neue Pflanzenpunkte für nächste Woche</string>
+    <plurals name="discover_title_ticked">
+        <item quantity="one">Entdecken · %d ausgewählt</item>
+        <item quantity="other">Entdecken · %d ausgewählt</item>
+    </plurals>
+    <string name="discover_info_description">Info zu Entdecken</string>
+    <string name="discover_info">Hier stehen die Hauptgerichte, die deiner Woche die meisten neuen Pflanzen bringen. Mitgezählt wird, was in dieser Woche schon gekocht oder geplant ist.</string>
+    <string name="discover_info_next">Hier stehen die Hauptgerichte, die deiner Woche die meisten neuen Pflanzen bringen. Mitgezählt wird, was in der nächsten Woche schon gekocht oder geplant ist.</string>
+    <string name="schedule_title">Rezepte terminieren</string>
+    <string name="schedule_change_day">Tag ändern</string>
+    <plurals name="discover_new_plant_points">
+        <item quantity="one">%d neuer Pflanzenpunkt für diese Woche</item>
+        <item quantity="other">%d neue Pflanzenpunkte für diese Woche</item>
+    </plurals>
+    <plurals name="discover_new_plant_points_next">
+        <item quantity="one">%d neuer Pflanzenpunkt für nächste Woche</item>
+        <item quantity="other">%d neue Pflanzenpunkte für nächste Woche</item>
+    </plurals>
     <string name="discover_more_plant_names">+%1$d</string>
     <string name="nav_recipes">Rezepte</string>
 

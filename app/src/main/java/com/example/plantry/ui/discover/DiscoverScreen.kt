@@ -1,27 +1,30 @@
 package com.example.plantry.ui.discover
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +34,14 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +49,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,26 +71,32 @@ import com.example.plantry.data.planner.MorePlants
 import com.example.plantry.data.planner.MorePlantsItem
 import com.example.plantry.data.settings.Settings
 import com.example.plantry.data.weekStart
-import com.example.plantry.ui.cooklog.PlantPointsScore
-import com.example.plantry.ui.currentLocale
-import com.example.plantry.ui.recipe.formatPlantPoints
+import com.example.plantry.ui.cooklog.NewPlantPointsScore
+import com.example.plantry.ui.cooklog.SelectedCheck
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /**
  * Entdecken's "Mehr Pflanzen" for this week or, with [nextWeek], the next; [hasMainDishes] tells its
- * two empty states apart.
+ * two empty states apart. [ticked] are the listed recipes ticked for planning, in tick order.
  */
-data class DiscoverUiState(val nextWeek: Boolean, val morePlants: List<MorePlantsItem>, val hasMainDishes: Boolean)
+data class DiscoverUiState(
+    val nextWeek: Boolean,
+    val morePlants: List<MorePlantsItem>,
+    val hasMainDishes: Boolean,
+    val ticked: List<Long> = emptyList(),
+)
 
 /**
  * Follows recipes, Zutaten, the cook log and Geplant, so planning a recipe elsewhere updates the list.
- * The chosen week lives in [handle] under [NEXT_WEEK], so the nav host can set it from outside.
+ * The chosen week and the ticks live in [handle] (under [NEXT_WEEK] and [TICKED]), so the nav host can
+ * set the week from outside and the ticks survive switching tabs. A tick only belongs to its week:
+ * changing the week clears them.
  */
 class DiscoverViewModel(
     recipeRepository: RecipeRepository,
@@ -94,8 +109,15 @@ class DiscoverViewModel(
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
-    fun selectWeek(nextWeek: Boolean) {
-        handle[NEXT_WEEK] = nextWeek
+    fun selectWeek(nextWeek: Boolean) = showWeek(handle, nextWeek)
+
+    fun toggle(recipeId: Long) {
+        val ticked = ticks(handle)
+        handle[TICKED] = (if (recipeId in ticked) ticked - recipeId else ticked + recipeId).toLongArray()
+    }
+
+    fun clearTicks() {
+        handle[TICKED] = LongArray(0)
     }
 
     /** Null until the first emission, so no empty state flashes on opening. */
@@ -104,24 +126,29 @@ class DiscoverViewModel(
         ingredientRepository.observeBook(),
         combine(cookLogRepository.observeHistory(), cookLogRepository.observePlants(), cookLogRepository.observeLastCooked(), ::Triple),
         combine(mealPlan.observe(), settings, handle.getStateFlow(NEXT_WEEK, false), ::Triple),
-    ) { (recipes, lines), book, (entries, plants, lastCooked), (planned, settings, nextWeek) ->
+        handle.getStateFlow(TICKED, LongArray(0)),
+    ) { (recipes, lines), book, (entries, plants, lastCooked), (planned, settings, nextWeek), ticked ->
         val today = today()
         val monday = weekStart(today).let { if (nextWeek) it.plusWeeks(1) else it }
+        val morePlants = MorePlants.of(
+            monday = monday,
+            today = today,
+            recipes = recipes,
+            lines = lines,
+            book = book,
+            entries = entries,
+            plants = plants,
+            planned = planned,
+            lastCooked = lastCooked,
+            cooldownDays = settings.cooldownDays,
+        )
+        val listed = morePlants.mapTo(mutableSetOf()) { it.recipe.id }
         DiscoverUiState(
             nextWeek = nextWeek,
-            morePlants = MorePlants.of(
-                monday = monday,
-                today = today,
-                recipes = recipes,
-                lines = lines,
-                book = book,
-                entries = entries,
-                plants = plants,
-                planned = planned,
-                lastCooked = lastCooked,
-                cooldownDays = settings.cooldownDays,
-            ),
+            morePlants = morePlants,
             hasMainDishes = recipes.any { it.dish == Dish.MAIN },
+            // One planned or cooked meanwhile drops out of the list, and so out of the ticks.
+            ticked = ticked.filter { it in listed },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -131,52 +158,76 @@ class DiscoverViewModel(
     companion object {
         /** Saved-state key: whether "Mehr Pflanzen" shows next week; false (this week) when absent. */
         const val NEXT_WEEK = "discoverNextWeek"
+
+        /** Saved-state key: the ticked recipe ids, in tick order. */
+        const val TICKED = "discoverTicked"
+
+        private fun ticks(handle: SavedStateHandle): List<Long> = handle.get<LongArray>(TICKED)?.toList().orEmpty()
+
+        /** Shows [nextWeek] in Entdecken at [handle]; a different week than shown clears the ticks. */
+        fun showWeek(handle: SavedStateHandle, nextWeek: Boolean) {
+            if ((handle.get<Boolean>(NEXT_WEEK) ?: false) == nextWeek) return
+            handle[NEXT_WEEK] = nextWeek
+            handle[TICKED] = LongArray(0)
+        }
+
+        /** Back to "Diese Woche" when coming from another tab, unless recipes are ticked: those are kept with their week. */
+        fun showThisWeekUnlessTicked(handle: SavedStateHandle) {
+            if (ticks(handle).isEmpty()) showWeek(handle, false)
+        }
     }
 }
 
 /**
- * The Entdecken tab: the "Diese/Nächste Woche planen" card ([onPlanWeek] opens the week planner for the
- * chosen week) and below it the main dishes that bring this or next week the most new plants; a tap opens the recipe ([onRecipeClick]).
+ * The Entdecken tab, step one of planning: the main dishes that bring this or next week the most new
+ * plants. Tapping one ticks it; the title counts the ticks and back clears them. "Weiter" (greyed out
+ * until something is ticked) hands the ticked ids and the week to [onNext], see [ScheduleScreen].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(
     viewModel: DiscoverViewModel,
-    onPlanWeek: () -> Unit,
-    onRecipeClick: (Long) -> Unit,
+    onNext: (recipeIds: List<Long>, nextWeek: Boolean) -> Unit,
     onOpenRecipes: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_discover)) }) }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            PlanWeekCard(nextWeek = state?.nextWeek ?: false, onPlanWeek, Modifier.padding(horizontal = 16.dp))
-            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel::photo, onRecipeClick, onOpenRecipes) }
+    val ticked = state?.ticked.orEmpty()
+    var showingInfo by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = ticked.isNotEmpty(), onBack = viewModel::clearTicks)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        if (ticked.isEmpty()) stringResource(R.string.nav_discover)
+                        else pluralStringResource(R.plurals.discover_title_ticked, ticked.size, ticked.size),
+                    )
+                },
+                actions = {
+                    IconButton(onClick = { showingInfo = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.discover_info_description))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            Button(
+                onClick = { state?.let { onNext(it.ticked, it.nextWeek) } },
+                enabled = ticked.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.action_next)) }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel::photo, viewModel::toggle, onOpenRecipes) }
         }
     }
-}
-
-@Composable
-private fun PlanWeekCard(nextWeek: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(Icons.Filled.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(if (nextWeek) R.string.week_plan_title_next else R.string.week_plan_title_this), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.discover_plan_week_summary),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-        }
+    if (showingInfo) {
+        AlertDialog(
+            onDismissRequest = { showingInfo = false },
+            text = { Text(stringResource(if (state?.nextWeek == true) R.string.discover_info_next else R.string.discover_info)) },
+            confirmButton = { TextButton(onClick = { showingInfo = false }) { Text(stringResource(R.string.action_ok)) } },
+        )
     }
 }
 
@@ -185,7 +236,7 @@ private fun MorePlantsSection(
     state: DiscoverUiState,
     onSelectWeek: (Boolean) -> Unit,
     loadPhoto: suspend (Long) -> ByteArray?,
-    onRecipeClick: (Long) -> Unit,
+    onToggle: (Long) -> Unit,
     onOpenRecipes: () -> Unit,
 ) {
     Column {
@@ -216,7 +267,8 @@ private fun MorePlantsSection(
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             else -> state.morePlants.forEach { item ->
-                MorePlantsRow(item, state.nextWeek, loadPhoto, onClick = { onRecipeClick(item.recipe.id) })
+                val id = item.recipe.id
+                MorePlantsRow(item, state.nextWeek, ticked = id in state.ticked, loadPhoto, onToggle = { onToggle(id) })
             }
         }
     }
@@ -227,22 +279,24 @@ private fun EmptyText(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
+/** A dish with its new plants; ticked, its thumbnail turns into Speiseplan's check and the row is tinted. */
 @Composable
-private fun MorePlantsRow(item: MorePlantsItem, nextWeek: Boolean, loadPhoto: suspend (Long) -> ByteArray?, onClick: () -> Unit) {
-    val points = formatPlantPoints(item.newPoints, currentLocale())
+private fun MorePlantsRow(item: MorePlantsItem, nextWeek: Boolean, ticked: Boolean, loadPhoto: suspend (Long) -> ByteArray?, onToggle: () -> Unit) {
     ListItem(
         headlineContent = { Text(item.recipe.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(plantNames(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { RecipeThumbnail(item.recipe.id, loadPhoto) },
+        leadingContent = { if (ticked) SelectedCheck(THUMBNAIL_SIZE) else RecipeThumbnail(item.recipe.id, loadPhoto) },
         trailingContent = {
-            PlantPointsScore(
-                text = "+$points",
-                description = stringResource(if (nextWeek) R.string.discover_new_plant_points_next else R.string.discover_new_plant_points, points),
+            NewPlantPointsScore(
+                item.newPoints,
+                if (nextWeek) R.plurals.discover_new_plant_points_next else R.plurals.discover_new_plant_points,
                 reached = true,
             )
         },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(
+            containerColor = if (ticked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        ),
+        modifier = Modifier.toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() }),
     )
 }
 

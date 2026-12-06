@@ -15,8 +15,11 @@ import kotlin.math.roundToInt
 /** The plant points to aim for in a week, shown as e.g. "23/30" in the history's week headers. */
 const val WeeklyPlantPointsGoal = 30
 
+/** Plant points as the app shows them: whole points, halves rounded up, e.g. 2.75 as 3 and 0.25 as 0. */
+fun shownPlantPoints(points: Double): Int = points.roundToInt()
+
 /** Whether [points], rounded as shown, reach [WeeklyPlantPointsGoal]. */
-fun plantPointsGoalReached(points: Double): Boolean = points.roundToInt() >= WeeklyPlantPointsGoal
+fun plantPointsGoalReached(points: Double): Boolean = shownPlantPoints(points) >= WeeklyPlantPointsGoal
 
 /** Whether a recipe adding [newPoints] would take a week at [weekPoints] to the goal it hasn't reached yet. */
 fun plantPointsGoalReachedWith(weekPoints: Double, newPoints: Double): Boolean =

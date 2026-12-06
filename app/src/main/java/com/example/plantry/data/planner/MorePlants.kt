@@ -26,7 +26,8 @@ object MorePlants {
     /**
      * The best [LIMIT] main dishes for the week starting [monday], most new points first. Left out:
      * recipes planned in that week, those in their cooldown ("Pause", cooked fewer than
-     * [cooldownDays] days before [today]) and those adding no points.
+     * [cooldownDays] days before [today]) and those whose new points round to 0 (a herb or two).
+     * The order follows the exact points, so of two shown as "+3", 2.75 comes before 2.5.
      */
     fun of(
         monday: LocalDate,
@@ -48,7 +49,7 @@ object MorePlants {
         }
         return RecipeFacts.all(candidates, lines, book)
             .map { facts -> MorePlantsItem(facts.recipe, facts.newPlantPoints(week), week.newPlants(facts.lines.map { it.ingredientId })) }
-            .filter { it.newPoints > 0 }
+            .filter { shownPlantPoints(it.newPoints) > 0 }
             .sortedByDescending { it.newPoints }
             .take(LIMIT)
     }

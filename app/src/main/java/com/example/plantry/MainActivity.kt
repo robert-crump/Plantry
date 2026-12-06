@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         /** The ProposalEvent log row of the proposal notification it was opened from. */
         const val EXTRA_PROPOSAL_EVENT_ID = "proposalEventId"
 
-        /** Opens the week planner on top of Speiseplan, from "Plane deine nächste Woche". */
+        /** Opens Entdecken on "Nächste Woche", from "Plane deine nächste Woche". */
         const val EXTRA_PLAN_WEEK = "planWeek"
 
         // The scrims androidx.activity uses by default.

@@ -27,9 +27,9 @@ class MorePlantsTest {
     private val tuesday = monday.plusDays(1)
     private val thursday = monday.plusDays(3)
 
-    /** 1–30 are worth a point, 40 a quarter, 50 nothing (salt). */
+    /** 1–30 are worth a point, 40 and 41 a quarter, 50 nothing (salt). */
     private val ingredients = (1L..30L).map { ingredient(it, PlantPoints.ONE) } +
-        ingredient(40, PlantPoints.QUARTER) + ingredient(50, PlantPoints.ZERO)
+        ingredient(40, PlantPoints.QUARTER) + ingredient(41, PlantPoints.QUARTER) + ingredient(50, PlantPoints.ZERO)
 
     private var nextLineId = 1L
 
@@ -121,6 +121,32 @@ class MorePlantsTest {
         )
 
         assertEquals(setOf(1L, 4L), result.map { it.recipe.id }.toSet())
+    }
+
+    @Test
+    fun pointsRoundingToZero_areLeftOut_halfAPointStays() {
+        val result = run(
+            recipes = listOf(
+                recipe(1) to listOf(40L),
+                recipe(2) to listOf(40L, 41L),
+            ),
+        )
+
+        // A quarter shows as "+0"; half a point rounds up to "+1".
+        assertEquals(listOf(2L), result.map { it.recipe.id })
+    }
+
+    @Test
+    fun theOrderFollowsTheExactPoints_notTheRoundedOnes() {
+        val result = run(
+            recipes = listOf(
+                recipe(1) to listOf(1L, 2L),
+                recipe(2) to listOf(3L, 4L, 40L),
+            ),
+        )
+
+        // Both show as "+2"; 2.25 comes first.
+        assertEquals(listOf(2L, 1L), result.map { it.recipe.id })
     }
 
     @Test

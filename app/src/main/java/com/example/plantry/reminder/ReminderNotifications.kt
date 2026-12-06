@@ -36,7 +36,7 @@ import java.time.ZoneId
  * and the "Hast du heute … gekocht?" question on the evening of a planned day. Keeps one alarm per
  * kind set, renders each [Notice] and turns the buttons back into [Reminders] calls. The proposal's
  * "Planen" turns it into a "Für heute geplant" confirmation in its place; "Anderer Vorschlag" opens
- * Vorschläge without it. On Saturdays, "Plane deine nächste Woche" opens the week planner.
+ * Vorschläge without it. On Saturdays, "Plane deine nächste Woche" opens Entdecken on "Nächste Woche".
  */
 class ReminderNotifications(
     private val context: Context,

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -104,6 +103,7 @@ import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.MealPlan
 import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeRepository
+import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.RecipeStats
 import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.groupByWeek
@@ -727,23 +727,38 @@ internal fun PlannedCard(
                 containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
         ) {
-            Row(
-                Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                DateBadge(item.planned.plannedOn, selected, planned = true)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        item.snapshot.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    RecipeGlanceRow(item.snapshot.stats, heroes(item.snapshot.stats, thresholds))
-                }
-            }
+            PlannedCardContent(item.planned.plannedOn, item.snapshot, thresholds, selected)
+        }
+    }
+}
+
+/**
+ * What a Geplant card shows: the dark green date badge (a check while [selected]), the bold title and
+ * the glance row. [badgeModifier] lets "Rezepte terminieren" make the badge tappable.
+ */
+@Composable
+internal fun PlannedCardContent(
+    date: LocalDate,
+    snapshot: RecipeSnapshot,
+    thresholds: RecipeThresholds,
+    selected: Boolean = false,
+    badgeModifier: Modifier = Modifier,
+) {
+    Row(
+        Modifier.padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        DateBadge(date, selected, planned = true, modifier = badgeModifier)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                snapshot.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            RecipeGlanceRow(snapshot.stats, heroes(snapshot.stats, thresholds))
         }
     }
 }
@@ -846,7 +861,7 @@ private val SwipeIconSize = 24.dp
  * The hero stats of a planned or cooked recipe, by today's thresholds. Its zeros never pass one, so
  * a recipe that had no ingredients shows only the leaf.
  */
-private fun heroes(stats: RecipeStats, thresholds: RecipeThresholds) = RecipeHighlight.of(stats, hasLines = true, thresholds)
+internal fun heroes(stats: RecipeStats, thresholds: RecipeThresholds) = RecipeHighlight.of(stats, hasLines = true, thresholds)
 
 /** A history entry, its date badge a check while [selected]; [onClick] is null when there is nothing to open. */
 @Composable
@@ -888,18 +903,13 @@ private fun HistoryRow(
  * A [planned] day is filled in the dark primary green, so planned recipes stand out from the history.
  */
 @Composable
-private fun DateBadge(date: LocalDate, selected: Boolean, planned: Boolean = false) {
+internal fun DateBadge(date: LocalDate, selected: Boolean, planned: Boolean = false, modifier: Modifier = Modifier) {
     if (selected) {
-        Box(
-            Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-        }
+        SelectedCheck(44.dp, modifier)
         return
     }
     Column(
-        Modifier
+        modifier
             .size(44.dp)
             .background(
                 if (planned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,

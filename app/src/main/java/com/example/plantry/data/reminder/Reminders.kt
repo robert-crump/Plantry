@@ -44,7 +44,7 @@ sealed interface Notice {
     /** "Hast du heute … gekocht?" about the recipes planned for [askedOn]. */
     data class CookedQuestion(val content: ReminderContent, val askedOn: LocalDate) : Notice
 
-    /** "Plane deine nächste Woche"; opens the week planner. */
+    /** "Plane deine nächste Woche"; opens Entdecken on "Nächste Woche". */
     data object WeekPlan : Notice
 }
 

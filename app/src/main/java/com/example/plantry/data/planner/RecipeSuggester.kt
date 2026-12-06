@@ -36,8 +36,8 @@ class RecipeSuggester(
     private val random: Random = Random.Default,
 ) {
     /**
-     * Up to [count] distinct main-dish ids, none of them in [exclude], drawn from the best [poolSize];
-     * the week planner draws from more, as it shows more at once. Their plant points are weighed
+     * Up to [count] distinct main-dish ids, none of them in [exclude], drawn from the best [poolSize].
+     * Their plant points are weighed
      * against the week starting [monday], this week's unless given; the cooldown counts from [today].
      */
     suspend fun suggest(
