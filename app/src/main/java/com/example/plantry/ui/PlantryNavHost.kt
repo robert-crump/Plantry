@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -288,13 +289,15 @@ fun PlantryNavHost(
     LaunchedEffect(otherSuggestionsThan) {
         if (otherSuggestionsThan != null) navController.navigate(SuggestionsRoute(otherSuggestionsThan, proposalEventId))
     }
-    // "Plane deine nächste Woche": the week planner on top of Entdecken, so Back shows Entdecken.
+    // "Plane deine nächste Woche": the week planner on top of Entdecken with "Nächste Woche" chosen,
+    // so Back shows next week's list.
     LaunchedEffect(planWeek) {
         if (planWeek) {
             navController.navigate(DiscoverRoute) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
             }
+            navController.currentBackStackEntry?.savedStateHandle?.set(DiscoverViewModel.NEXT_WEEK, true)
             navController.navigate(WeekPlanRoute)
         }
     }
@@ -322,6 +325,10 @@ fun PlantryNavHost(
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
+                                }
+                                // Entdecken keeps its stack (an open week planner) but opens on "Diese Woche".
+                                if (top == TopLevelDestination.DISCOVER) {
+                                    navController.getBackStackEntry<DiscoverRoute>().savedStateHandle[DiscoverViewModel.NEXT_WEEK] = false
                                 }
                             },
                             icon = { Icon(top.icon, contentDescription = null) },
@@ -469,6 +476,7 @@ fun PlantryNavHost(
                                 app.mealPlan,
                                 settingsRepository.settings,
                                 app.recipePhotoRepository,
+                                createSavedStateHandle(),
                             )
                         },
                         onPlanWeek = { navController.navigate(WeekPlanRoute) },

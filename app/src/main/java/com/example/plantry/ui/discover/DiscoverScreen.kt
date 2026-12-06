@@ -27,6 +27,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -69,10 +73,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** Entdecken's "Mehr Pflanzen"; [hasMainDishes] tells its two empty states apart. */
-data class DiscoverUiState(val morePlants: List<MorePlantsItem>, val hasMainDishes: Boolean)
+/**
+ * Entdecken's "Mehr Pflanzen" for this week or, with [nextWeek], the next; [hasMainDishes] tells its
+ * two empty states apart.
+ */
+data class DiscoverUiState(val nextWeek: Boolean, val morePlants: List<MorePlantsItem>, val hasMainDishes: Boolean)
 
-/** Follows recipes, Zutaten, the cook log and Geplant, so planning a recipe elsewhere updates the list. */
+/**
+ * Follows recipes, Zutaten, the cook log and Geplant, so planning a recipe elsewhere updates the list.
+ * The chosen week lives in [handle] under [NEXT_WEEK], so the nav host can set it from outside.
+ */
 class DiscoverViewModel(
     recipeRepository: RecipeRepository,
     ingredientRepository: IngredientRepository,
@@ -80,21 +90,27 @@ class DiscoverViewModel(
     mealPlan: MealPlan,
     settings: StateFlow<Settings>,
     private val photos: RecipePhotoRepository,
+    private val handle: SavedStateHandle,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
+
+    fun selectWeek(nextWeek: Boolean) {
+        handle[NEXT_WEEK] = nextWeek
+    }
 
     /** Null until the first emission, so no empty state flashes on opening. */
     val state: StateFlow<DiscoverUiState?> = combine(
         combine(recipeRepository.observeRecipes(), recipeRepository.observeAllLines(), ::Pair),
         ingredientRepository.observeBook(),
         combine(cookLogRepository.observeHistory(), cookLogRepository.observePlants(), cookLogRepository.observeLastCooked(), ::Triple),
-        mealPlan.observe(),
-        settings,
-    ) { (recipes, lines), book, (entries, plants, lastCooked), planned, settings ->
+        combine(mealPlan.observe(), settings, handle.getStateFlow(NEXT_WEEK, false), ::Triple),
+    ) { (recipes, lines), book, (entries, plants, lastCooked), (planned, settings, nextWeek) ->
         val today = today()
+        val monday = weekStart(today).let { if (nextWeek) it.plusWeeks(1) else it }
         DiscoverUiState(
+            nextWeek = nextWeek,
             morePlants = MorePlants.of(
-                monday = weekStart(today),
+                monday = monday,
                 today = today,
                 recipes = recipes,
                 lines = lines,
@@ -111,11 +127,16 @@ class DiscoverViewModel(
 
     /** The recipe's first photo, null without one. */
     suspend fun photo(recipeId: Long): ByteArray? = photos.first(recipeId)
+
+    companion object {
+        /** Saved-state key: whether "Mehr Pflanzen" shows next week; false (this week) when absent. */
+        const val NEXT_WEEK = "discoverNextWeek"
+    }
 }
 
 /**
  * The Entdecken tab: the "Woche planen" card ([onPlanWeek] opens the week planner) and below it the
- * main dishes that bring this week the most new plants; a tap opens the recipe ([onRecipeClick]).
+ * main dishes that bring this or next week the most new plants; a tap opens the recipe ([onRecipeClick]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,7 +153,7 @@ fun DiscoverScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             PlanWeekCard(onPlanWeek, Modifier.padding(horizontal = 16.dp))
-            state?.let { MorePlantsSection(it, viewModel::photo, onRecipeClick, onOpenRecipes) }
+            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel::photo, onRecipeClick, onOpenRecipes) }
         }
     }
 }
@@ -162,13 +183,23 @@ private fun PlanWeekCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun MorePlantsSection(
     state: DiscoverUiState,
+    onSelectWeek: (Boolean) -> Unit,
     loadPhoto: suspend (Long) -> ByteArray?,
     onRecipeClick: (Long) -> Unit,
     onOpenRecipes: () -> Unit,
 ) {
     Column {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+            listOf(false to R.string.cook_week_this, true to R.string.discover_week_next).forEachIndexed { index, (nextWeek, label) ->
+                SegmentedButton(
+                    selected = state.nextWeek == nextWeek,
+                    onClick = { onSelectWeek(nextWeek) },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                ) { Text(stringResource(label)) }
+            }
+        }
         Text(
-            stringResource(R.string.discover_more_plants_title),
+            stringResource(if (state.nextWeek) R.string.discover_more_plants_title_next else R.string.discover_more_plants_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp).semantics { heading() },
         )
@@ -181,11 +212,11 @@ private fun MorePlantsSection(
                 OutlinedButton(onClick = onOpenRecipes) { Text(stringResource(R.string.discover_to_recipes)) }
             }
             state.morePlants.isEmpty() -> EmptyText(
-                stringResource(R.string.discover_more_plants_empty),
+                stringResource(if (state.nextWeek) R.string.discover_more_plants_empty_next else R.string.discover_more_plants_empty),
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             else -> state.morePlants.forEach { item ->
-                MorePlantsRow(item, loadPhoto, onClick = { onRecipeClick(item.recipe.id) })
+                MorePlantsRow(item, state.nextWeek, loadPhoto, onClick = { onRecipeClick(item.recipe.id) })
             }
         }
     }
@@ -197,7 +228,7 @@ private fun EmptyText(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MorePlantsRow(item: MorePlantsItem, loadPhoto: suspend (Long) -> ByteArray?, onClick: () -> Unit) {
+private fun MorePlantsRow(item: MorePlantsItem, nextWeek: Boolean, loadPhoto: suspend (Long) -> ByteArray?, onClick: () -> Unit) {
     val points = formatPlantPoints(item.newPoints, currentLocale())
     ListItem(
         headlineContent = { Text(item.recipe.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -206,7 +237,7 @@ private fun MorePlantsRow(item: MorePlantsItem, loadPhoto: suspend (Long) -> Byt
         trailingContent = {
             PlantPointsScore(
                 text = "+$points",
-                description = stringResource(R.string.discover_new_plant_points, points),
+                description = stringResource(if (nextWeek) R.string.discover_new_plant_points_next else R.string.discover_new_plant_points, points),
                 reached = true,
             )
         },

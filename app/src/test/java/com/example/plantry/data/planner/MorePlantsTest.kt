@@ -41,8 +41,9 @@ class MorePlantsTest {
         lastCooked: Map<Long, LocalDate> = emptyMap(),
         contents: List<MixComponent> = emptyList(),
         today: LocalDate = tuesday,
+        weekOf: LocalDate = monday,
     ) = MorePlants.of(
-        monday = monday,
+        monday = weekOf,
         today = today,
         recipes = recipes.map { it.first },
         lines = recipes.flatMap { (recipe, ids) -> ids.mapIndexed { index, id -> line(recipe.id, index, id) } },
@@ -130,6 +131,28 @@ class MorePlantsTest {
         assertEquals(MorePlants.LIMIT, result.size)
         assertEquals((12L downTo 3L).toList(), result.map { it.recipe.id })
         assertEquals(12.0, result.first().newPoints, 1e-9)
+    }
+
+    @Test
+    fun nextWeek_countsOnlyItsPlans_andLeavesOutRecipesPlannedThere() {
+        val nextMonday = monday.plusWeeks(1)
+        val cooked = CookLog(id = 1, recipeId = 9, cookedOn = tuesday, title = "", stats = RecipeStats(0.0, 0.0, 0.0))
+        val result = run(
+            recipes = listOf(
+                recipe(1) to listOf(1L, 2L, 3L),
+                recipe(2) to listOf(3L, 4L),
+                recipe(3) to listOf(1L, 5L),
+            ),
+            entries = listOf(cooked),
+            // Cooked this week: plant 1 is still new for next week.
+            plants = listOf(CookLogPlant(cookLogId = 1, ingredientId = 1, name = "", plantPoints = 1.0)),
+            // 3 is planned this week: no matter for next week, it's listed. 2 is planned next week: its 3 and 4 are in.
+            planned = listOf(PlannedRecipe(3, thursday), PlannedRecipe(2, nextMonday.plusDays(2))),
+            weekOf = nextMonday,
+        )
+
+        assertEquals(listOf(1L, 3L), result.map { it.recipe.id })
+        assertEquals(listOf(listOf(1L, 2L), listOf(1L, 5L)), result.map { item -> item.newPlants.map { it.id } })
     }
 
     @Test
