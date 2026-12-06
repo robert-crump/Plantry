@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
@@ -78,6 +79,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -213,6 +215,19 @@ class CookingViewModel(
     fun undoPlan(recipeId: Long, previous: PlannedRecipe?, origin: PlanOrigin?) {
         viewModelScope.launch { mealPlan.undoPlan(recipeId, previous, origin) }
     }
+
+    /** The week planner's recipes on their days; [onDone] gets the entries they replaced, for [undoPlanAll]. */
+    fun planAll(plans: Map<Long, LocalDate>, onDone: (List<PlannedRecipe>) -> Unit) {
+        viewModelScope.launch {
+            val previous = mealPlan.planAll(plans)
+            seenPlans = mealPlan.plans.value
+            onDone(previous)
+        }
+    }
+
+    fun undoPlanAll(recipeIds: Collection<Long>, previous: List<PlannedRecipe>) {
+        viewModelScope.launch { mealPlan.undoPlanAll(recipeIds, previous) }
+    }
 }
 
 /** What the selection bar asks to confirm. */
@@ -233,10 +248,12 @@ data class JustLogged(val recipeId: Long, val date: LocalDate)
  * points, each row with its own date badge. History rows show the recipe as it was when logged. A
  * week with more entries than fit collapsed (see [collapsedCount]) shows its newest ones and a toggle
  * for the rest; each week expands on its own. A "+" FAB, hidden while scrolling
- * down, opens "Planen" ([onPlan], pick a recipe, then a day from today), "Vorschlag" and
+ * down, opens "Planen" ([onPlan], pick a recipe, then a day from today), "Vorschlag", "Woche planen"
+ * ([onPlanWeek]) and
  * "Kocheintrag" ([onLog], pick a recipe, then a day up to today). [justPlanned] is planned once with
  * an undo snackbar, then [onJustPlannedShown] clears it; [justLogged] is logged once, then
- * [onJustLoggedShown] clears it. A long press selects a card or row, like Gmail: taps then toggle,
+ * [onJustLoggedShown] clears it; [justPlannedWeek], the week planner's recipes and days, likewise
+ * with [onJustPlannedWeekShown]. A long press selects a card or row, like Gmail: taps then toggle,
  * and a bar on top offers "Gekocht" (Geplant only) and "Löschen", each confirmed in a dialog.
  * Outside selection, the top bar's chart icon opens Statistik ([onStats] with null); a week header's
  * plant points open it on that week (its Monday).
@@ -247,6 +264,7 @@ fun CookingScreen(
     viewModel: CookingViewModel,
     onRecipeClick: (Long) -> Unit,
     onSuggest: () -> Unit,
+    onPlanWeek: () -> Unit,
     onPlan: () -> Unit,
     onLog: () -> Unit,
     onStats: (week: LocalDate?) -> Unit,
@@ -254,6 +272,8 @@ fun CookingScreen(
     onJustPlannedShown: () -> Unit,
     justLogged: JustLogged?,
     onJustLoggedShown: () -> Unit,
+    justPlannedWeek: Map<Long, LocalDate>?,
+    onJustPlannedWeekShown: () -> Unit,
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val planned by viewModel.planned.collectAsStateWithLifecycle()
@@ -285,6 +305,17 @@ fun CookingScreen(
         viewModel.plan(planned.recipeId, planned.date, planned.origin) { previous ->
             scrollToPlanned = setOf(planned.recipeId)
             showUndo(plannedMessage) { viewModel.undoPlan(planned.recipeId, previous, planned.origin) }
+        }
+    }
+
+    val resources = LocalContext.current.resources
+    LaunchedEffect(justPlannedWeek) {
+        val plans = justPlannedWeek?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        onJustPlannedWeekShown()
+        viewModel.planAll(plans) { previous ->
+            scrollToPlanned = plans.keys
+            val message = resources.getQuantityString(R.plurals.week_plan_saved, plans.size, plans.size)
+            showUndo(message) { viewModel.undoPlanAll(plans.keys, previous) }
         }
     }
 
@@ -395,6 +426,7 @@ fun CookingScreen(
                     actions = listOf(
                         FabMenuAction(R.string.plan_action, Icons.Filled.CalendarMonth, onPlan),
                         FabMenuAction(R.string.suggest_action, Icons.Filled.AutoAwesome, onSuggest),
+                        FabMenuAction(R.string.week_plan_action, Icons.Filled.EditCalendar, onPlanWeek),
                         FabMenuAction(R.string.cook_log_action, Icons.Filled.EditNote, onLog),
                     ),
                     modifier = Modifier.padding(bottom = fabLift),

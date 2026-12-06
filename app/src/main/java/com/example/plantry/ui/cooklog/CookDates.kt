@@ -110,6 +110,15 @@ fun PlanDatePickerDialog(
     onDismiss: () -> Unit,
 ) = DayPickerDialog(date, today.year..(today.year + 1), { it >= today }, onPick, onDismiss)
 
+/** Picks a day within [range], e.g. the week planner's days. */
+@Composable
+fun PlanDayPickerDialog(
+    date: LocalDate,
+    range: ClosedRange<LocalDate>,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) = DayPickerDialog(date, range.start.year..range.endInclusive.year, { it in range }, onPick, onDismiss)
+
 /** A date picker limited to [years] and the days [selectable] allows; the picker works in UTC milliseconds. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

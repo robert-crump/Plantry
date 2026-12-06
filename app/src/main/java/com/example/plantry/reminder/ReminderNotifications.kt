@@ -36,7 +36,7 @@ import java.time.ZoneId
  * and the "Hast du heute … gekocht?" question on the evening of a planned day. Keeps one alarm per
  * kind set, renders each [Notice] and turns the buttons back into [Reminders] calls. The proposal's
  * "Planen" turns it into a "Für heute geplant" confirmation in its place; "Anderer Vorschlag" opens
- * Vorschläge without it.
+ * Vorschläge without it. On Saturdays, "Plane deine nächste Woche" opens the week planner.
  */
 class ReminderNotifications(
     private val context: Context,
@@ -72,6 +72,10 @@ class ReminderNotifications(
                 is Notice.CookedQuestion -> {
                     notifications.cancel(ReminderKind.PROPOSAL.notificationId)
                     notifications.notify(kind.notificationId, buildCooked(notice.content, notice.askedOn))
+                }
+                is Notice.WeekPlan -> {
+                    notifications.cancel(ReminderKind.PROPOSAL.notificationId)
+                    notifications.notify(kind.notificationId, buildWeekPlan())
                 }
                 is Notice.Confirmation, null -> Unit
             }
@@ -255,6 +259,12 @@ class ReminderNotifications(
             else context.getString(R.string.recipe_price_value, formatEuros(fact.euros))
     }
 
+    private fun buildWeekPlan(): Notification =
+        builder(ReminderKind.WEEK_PLAN, openRecipeId = null)
+            .setContentTitle(context.getString(R.string.week_plan_notification_title))
+            .setContentIntent(activity(ReminderKind.WEEK_PLAN.requestCode + OPEN_REQUEST_OFFSET) { putExtra(MainActivity.EXTRA_PLAN_WEEK, true) })
+            .build()
+
     private fun buildShopping(content: ReminderContent): Notification =
         when (content) {
             is ReminderContent.Single ->
@@ -330,6 +340,7 @@ class ReminderNotifications(
             ReminderKind.PROPOSAL -> "proposal"
             ReminderKind.SHOPPING -> "shopping"
             ReminderKind.COOKED -> "cook_reminder"
+            ReminderKind.WEEK_PLAN -> "week_plan"
         }
 
     private val ReminderKind.channelName
@@ -337,6 +348,7 @@ class ReminderNotifications(
             ReminderKind.PROPOSAL -> R.string.proposal_channel
             ReminderKind.SHOPPING -> R.string.shopping_channel
             ReminderKind.COOKED -> R.string.reminder_channel
+            ReminderKind.WEEK_PLAN -> R.string.week_plan_channel
         }
 
     private val ReminderKind.channelDescription
@@ -344,6 +356,7 @@ class ReminderNotifications(
             ReminderKind.PROPOSAL -> R.string.proposal_channel_description
             ReminderKind.SHOPPING -> R.string.shopping_channel_description
             ReminderKind.COOKED -> R.string.reminder_channel_description
+            ReminderKind.WEEK_PLAN -> R.string.week_plan_channel_description
         }
 
     // COOKED keeps the id and request code it had as the only reminder, so a pending alarm survives an update.
@@ -352,6 +365,7 @@ class ReminderNotifications(
             ReminderKind.COOKED -> 1
             ReminderKind.PROPOSAL -> 2
             ReminderKind.SHOPPING -> 3
+            ReminderKind.WEEK_PLAN -> 4
         }
 
     private val ReminderKind.requestCode
@@ -359,6 +373,7 @@ class ReminderNotifications(
             ReminderKind.COOKED -> REQUEST_SHOW
             ReminderKind.PROPOSAL -> REQUEST_SHOW_PROPOSAL
             ReminderKind.SHOPPING -> REQUEST_SHOW_SHOPPING
+            ReminderKind.WEEK_PLAN -> REQUEST_SHOW_WEEK_PLAN
         }
 
     private companion object {
@@ -371,6 +386,7 @@ class ReminderNotifications(
         const val REQUEST_PLAN = 6
         const val REQUEST_UNDO_PLAN = 7
         const val REQUEST_PROPOSAL_DISMISSED = 8
+        const val REQUEST_SHOW_WEEK_PLAN = 9
 
         // Not 10 + a kind's request code: those are the activity intents of the notifications' bodies.
         const val REQUEST_OTHER_SUGGESTIONS = 20

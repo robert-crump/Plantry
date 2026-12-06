@@ -70,6 +70,27 @@ class MealPlan(
     }
 
     /**
+     * [plan] for several recipes at once, all or none, e.g. from the week planner. Returns the
+     * entries they replaced, for [undoPlanAll]; recipes that weren't on Geplant are left out.
+     */
+    suspend fun planAll(plans: Map<Long, LocalDate>): List<PlannedRecipe> {
+        val today = today()
+        val previous = transaction {
+            plans.mapNotNull { (recipeId, date) ->
+                current(recipeId, today).also { plannedDao.upsert(PlannedRecipe(recipeId, date)) }
+            }
+        }
+        _plans.update { it + 1 }
+        return previous
+    }
+
+    /** Undoes [planAll]: the [recipeIds] back to their [previous] days, or off Geplant if they had none. */
+    suspend fun undoPlanAll(recipeIds: Collection<Long>, previous: List<PlannedRecipe>) = transaction {
+        val before = previous.associateBy { it.recipeId }
+        recipeIds.forEach { id -> before[id]?.let { plannedDao.upsert(it) } ?: plannedDao.delete(id) }
+    }
+
+    /**
      * Undoes [plan]: back to the [previous] day, or off Geplant if there was none, and the proposal
      * it came from as before.
      */

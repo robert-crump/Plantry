@@ -302,6 +302,17 @@
     <string name="suggest_planned">%1$s geplant</string>
     <string name="suggest_new_plant_points_one">%1$d neuer Pflanzenpunkt für diese Woche</string>
     <string name="suggest_new_plant_points_other">%1$d neue Pflanzenpunkte für diese Woche</string>
+    <string name="week_plan_action">Woche planen</string>
+    <string name="week_plan_title">Woche planen</string>
+    <string name="week_plan_dates_title">Termine festlegen</string>
+    <string name="week_plan_next">Weiter (%1$d)</string>
+    <plurals name="week_plan_saved">
+        <item quantity="one">%1$d Rezept geplant</item>
+        <item quantity="other">%1$d Rezepte geplant</item>
+    </plurals>
+    <string name="week_plan_channel">Wochenplanung</string>
+    <string name="week_plan_channel_description">Erinnert samstags daran, die nächste Woche zu planen</string>
+    <string name="week_plan_notification_title">Plane deine nächste Woche</string>
 
     <!-- Nutrition -->
     <string name="recipe_section_nutrition">Nährwerte je Portion</string>
@@ -514,6 +525,8 @@
     <string name="settings_notifications">Benachrichtigungen</string>
     <string name="settings_reminder_proposal">Rezeptvorschlag</string>
     <string name="settings_reminder_shopping">Einkaufserinnerung</string>
+    <string name="settings_reminder_week_plan">Wochenplanung</string>
+    <string name="settings_reminder_weekly">Samstags, %1$s</string>
     <string name="notifications_off">Benachrichtigungen sind für Plantry ausgeschaltet</string>
     <string name="notifications_open_settings">Einstellungen</string>
     <string name="settings_cooldown_range">%1$d bis %2$d Tage</string>

@@ -54,6 +54,7 @@ class RemindersTest {
         ReminderKind.PROPOSAL to LocalTime.of(11, 0),
         ReminderKind.SHOPPING to LocalTime.of(15, 0),
         ReminderKind.COOKED to LocalTime.of(20, 0),
+        ReminderKind.WEEK_PLAN to LocalTime.of(10, 0),
     )
     private val settings = MutableStateFlow(
         Settings(
@@ -103,12 +104,32 @@ class RemindersTest {
                 ReminderKind.PROPOSAL to today.plusDays(1).atTime(11, 0),
                 ReminderKind.SHOPPING to today.atTime(15, 0),
                 ReminderKind.COOKED to today.plusDays(2).atTime(20, 0),
+                // Wednesday: the coming Saturday.
+                ReminderKind.WEEK_PLAN to today.plusDays(3).atTime(10, 0),
             ),
             reminders.alarms(),
         )
 
         enable(ReminderKind.SHOPPING, false)
         assertNull(reminders.alarms().getValue(ReminderKind.SHOPPING))
+    }
+
+    @Test
+    fun dueWeekPlan_untilAMainDishIsPlannedForNextWeek() = runTest {
+        val dal = recipe("Dal")
+        val porridge = recipe("Porridge", Dish.BREAKFAST)
+        val nextMonday = today.plusDays(5)
+        // This week's plans and next week's breakfasts don't count.
+        mealPlan.plan(dal, today.plusDays(1))
+        mealPlan.plan(porridge, nextMonday)
+
+        assertEquals(Notice.WeekPlan, reminders.due(ReminderKind.WEEK_PLAN))
+        assertTrue(ReminderKind.WEEK_PLAN !in reminders.stale())
+
+        mealPlan.plan(dal, nextMonday.plusDays(6))
+
+        assertNull(reminders.due(ReminderKind.WEEK_PLAN))
+        assertTrue(ReminderKind.WEEK_PLAN in reminders.stale())
     }
 
     @Test

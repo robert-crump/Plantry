@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
@@ -673,13 +674,17 @@ private fun NumberDialog(
     )
 }
 
-/** The time is the summary; tapping the row edits it, the switch at the far right turns the reminder on or off. */
+/** The time is the summary, with the day for a weekly one; tapping the row edits it, the switch at the far right turns the reminder on or off. */
 @Composable
 private fun ReminderRow(kind: ReminderKind, setting: ReminderSetting, onEditTime: () -> Unit, onToggle: (Boolean) -> Unit) {
     SettingsRow(
         icon = kind.icon,
         title = stringResource(kind.title),
-        summary = setting.time.format(TimeFormat),
+        summary = if (kind.weekday != null) {
+            stringResource(R.string.settings_reminder_weekly, setting.time.format(TimeFormat))
+        } else {
+            setting.time.format(TimeFormat)
+        },
         summaryColor = if (setting.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
         onClick = onEditTime,
         trailing = { Switch(checked = setting.enabled, onCheckedChange = onToggle) },
@@ -691,6 +696,7 @@ private val ReminderKind.title: Int
         ReminderKind.PROPOSAL -> R.string.settings_reminder_proposal
         ReminderKind.SHOPPING -> R.string.settings_reminder_shopping
         ReminderKind.COOKED -> R.string.settings_reminder
+        ReminderKind.WEEK_PLAN -> R.string.settings_reminder_week_plan
     }
 
 private val ReminderKind.icon: ImageVector
@@ -698,6 +704,7 @@ private val ReminderKind.icon: ImageVector
         ReminderKind.PROPOSAL -> Icons.Filled.Lightbulb
         ReminderKind.SHOPPING -> Icons.Filled.ShoppingCart
         ReminderKind.COOKED -> Icons.Filled.Notifications
+        ReminderKind.WEEK_PLAN -> Icons.Filled.EditCalendar
     }
 
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")

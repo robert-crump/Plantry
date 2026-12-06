@@ -88,6 +88,8 @@ import com.example.plantry.ui.stats.StatsScreen
 import com.example.plantry.ui.stats.StatsViewModel
 import com.example.plantry.ui.suggest.SuggestionsScreen
 import com.example.plantry.ui.suggest.SuggestionsViewModel
+import com.example.plantry.ui.suggest.WeekPlannerScreen
+import com.example.plantry.ui.suggest.WeekPlannerViewModel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -101,6 +103,14 @@ object CookingRoute
  */
 @Serializable
 data class SuggestionsRoute(val skipRecipeId: Long? = null, val proposalEventId: Long? = null)
+
+/** "Woche planen": pick main dishes, then their days. */
+@Serializable
+object WeekPlanRoute
+
+/** Saved-state keys with which the week planner hands its recipes and days (epoch days), index by index, back to Speiseplan. */
+private const val JUST_PLANNED_WEEK_IDS = "justPlannedWeekIds"
+private const val JUST_PLANNED_WEEK_DAYS = "justPlannedWeekDays"
 
 /**
  * Saved-state keys with which "Vorschlag" and "Planen" hand the recipe and day (epoch day) to plan
@@ -215,7 +225,12 @@ private enum class TopLevelDestination(
 }
 
 @Composable
-fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = null, proposalEventId: Long? = null) {
+fun PlantryNavHost(
+    openRecipeId: Long? = null,
+    otherSuggestionsThan: Long? = null,
+    proposalEventId: Long? = null,
+    planWeek: Boolean = false,
+) {
     val navController = rememberNavController()
     val app = LocalContext.current.applicationContext as PlantryApplication
     val recipeRepository = app.recipeRepository
@@ -267,6 +282,10 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
     // "Anderer Vorschlag": Vorschläge on top of Speiseplan, without the notification's recipe at first.
     LaunchedEffect(otherSuggestionsThan) {
         if (otherSuggestionsThan != null) navController.navigate(SuggestionsRoute(otherSuggestionsThan, proposalEventId))
+    }
+    // "Plane deine nächste Woche": the week planner on top of Speiseplan.
+    LaunchedEffect(planWeek) {
+        if (planWeek) navController.navigate(WeekPlanRoute)
     }
     LifecycleResumeEffect(Unit) {
         scope.launch { app.backupRepository.refreshReminder() }
@@ -337,12 +356,14 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                     val justPlanned = handle.justPlanned()
                     val justLoggedId by handle.getStateFlow<Long?>(JUST_LOGGED_ID, null).collectAsStateWithLifecycle()
                     val justLoggedDay by handle.getStateFlow(JUST_LOGGED_DAY, 0L).collectAsStateWithLifecycle()
+                    val justPlannedWeekIds by handle.getStateFlow<LongArray?>(JUST_PLANNED_WEEK_IDS, null).collectAsStateWithLifecycle()
                     CookingScreen(
                         viewModel = viewModel {
                             CookingViewModel(cookLogRepository, app.mealPlan, recipeRepository, ingredientRepository, settingsRepository)
                         },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onSuggest = { navController.navigate(SuggestionsRoute()) },
+                        onPlanWeek = { navController.navigate(WeekPlanRoute) },
                         onPlan = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Plan)) },
                         onLog = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Log)) },
                         onStats = { week -> navController.navigate(StatsRoute(week?.toEpochDay())) },
@@ -352,6 +373,14 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                         onJustLoggedShown = {
                             handle[JUST_LOGGED_ID] = null
                             handle[JUST_LOGGED_DAY] = 0L
+                        },
+                        justPlannedWeek = justPlannedWeekIds?.let { ids ->
+                            val days = handle.get<LongArray>(JUST_PLANNED_WEEK_DAYS) ?: LongArray(0)
+                            ids.toList().zip(days.map(LocalDate::ofEpochDay)).toMap()
+                        },
+                        onJustPlannedWeekShown = {
+                            handle[JUST_PLANNED_WEEK_IDS] = null
+                            handle[JUST_PLANNED_WEEK_DAYS] = null
                         },
                     )
                 }
@@ -395,6 +424,30 @@ fun PlantryNavHost(openRecipeId: Long? = null, otherSuggestionsThan: Long? = nul
                         onPlanned = { recipeId, title, date ->
                             askForNotifications()
                             navController.previousBackStackEntry?.handOverPlan(recipeId, title, date, route.proposalEventId)
+                            navController.popBackStack()
+                        },
+                    )
+                }
+                composable<WeekPlanRoute> {
+                    WeekPlannerScreen(
+                        viewModel = viewModel {
+                            WeekPlannerViewModel(
+                                app.recipeSuggester,
+                                app.mealPlan,
+                                recipeRepository,
+                                ingredientRepository,
+                                settingsRepository.settings,
+                            )
+                        },
+                        onBack = { navController.popBackStack() },
+                        onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
+                        onSave = { plans ->
+                            askForNotifications()
+                            navController.previousBackStackEntry?.savedStateHandle?.let { handle ->
+                                // The days first: Speiseplan reacts to the ids.
+                                handle[JUST_PLANNED_WEEK_DAYS] = plans.values.map { it.toEpochDay() }.toLongArray()
+                                handle[JUST_PLANNED_WEEK_IDS] = plans.keys.toLongArray()
+                            }
                             navController.popBackStack()
                         },
                     )

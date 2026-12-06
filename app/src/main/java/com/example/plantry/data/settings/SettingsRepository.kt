@@ -6,6 +6,7 @@ import com.example.plantry.data.claude.ResolvedModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
@@ -39,8 +40,11 @@ enum class ThemeMode(val storageValue: String) {
     }
 }
 
-/** The notifications the app sends; each has its own switch and time, off until the user turns it on. */
-enum class ReminderKind(val keyPrefix: String, val defaultTime: LocalTime) {
+/**
+ * The notifications the app sends; each has its own switch and time, off until the user turns it on.
+ * A [weekday] makes it weekly on that day instead of daily.
+ */
+enum class ReminderKind(val keyPrefix: String, val defaultTime: LocalTime, val weekday: DayOfWeek? = null) {
     /** Proposes a recipe on a day with nothing planned. */
     PROPOSAL("proposal", LocalTime.of(7, 0)),
 
@@ -49,6 +53,9 @@ enum class ReminderKind(val keyPrefix: String, val defaultTime: LocalTime) {
 
     /** Asks in the evening whether the recipe planned for today was cooked. */
     COOKED("reminder", LocalTime.of(19, 30)),
+
+    /** "Plane deine nächste Woche" on Saturdays, unless a main dish is planned for next week already. */
+    WEEK_PLAN("week_plan", LocalTime.of(10, 0), DayOfWeek.SATURDAY),
 }
 
 data class ReminderSetting(val enabled: Boolean, val time: LocalTime)

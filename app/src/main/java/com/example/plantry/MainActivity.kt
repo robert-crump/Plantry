@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         } else {
             null
         }
+        val planWeek = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAN_WEEK, false)
         if (proposalEventId != null || otherSuggestionsThan != null) {
             lifecycleScope.launch {
                 (application as PlantryApplication).reminderNotifications.opened(proposalEventId, otherSuggestions = otherSuggestionsThan != null)
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
             }
             PlantryTheme(darkTheme = darkTheme) {
                 CapitalizeOnFocus {
-                    PlantryNavHost(openRecipeId, otherSuggestionsThan, proposalEventId)
+                    PlantryNavHost(openRecipeId, otherSuggestionsThan, proposalEventId, planWeek)
                 }
             }
         }
@@ -75,6 +76,9 @@ class MainActivity : ComponentActivity() {
 
         /** The ProposalEvent log row of the proposal notification it was opened from. */
         const val EXTRA_PROPOSAL_EVENT_ID = "proposalEventId"
+
+        /** Opens the week planner on top of Speiseplan, from "Plane deine nächste Woche". */
+        const val EXTRA_PLAN_WEEK = "planWeek"
 
         // The scrims androidx.activity uses by default.
         private val LightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)

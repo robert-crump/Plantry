@@ -31,6 +31,18 @@ class MealPlanTest {
     }
 
     @Test
+    fun planAll_plansEach_andUndoPutsThemBack() = runTest {
+        repository.plan(1, today.plusDays(1))
+
+        val previous = repository.planAll(mapOf(1L to today.plusDays(3), 2L to today.plusDays(4)))
+
+        assertEquals(listOf(PlannedRecipe(1, today.plusDays(1))), previous)
+        assertEquals(listOf(PlannedRecipe(1, today.plusDays(3)), PlannedRecipe(2, today.plusDays(4))), repository.observe().first().sortedBy { it.recipeId })
+        repository.undoPlanAll(listOf(1L, 2L), previous)
+        assertEquals(listOf(PlannedRecipe(1, today.plusDays(1))), repository.observe().first())
+    }
+
+    @Test
     fun undoPlan_newPlan_takesItOffGeplant() = runTest {
         val previous = repository.plan(1, today.plusDays(2))
 

@@ -42,6 +42,9 @@ sealed interface Notice {
 
     /** "Hast du heute … gekocht?" about the recipes planned for [askedOn]. */
     data class CookedQuestion(val content: ReminderContent, val askedOn: LocalDate) : Notice
+
+    /** "Plane deine nächste Woche"; opens the week planner. */
+    data object WeekPlan : Notice
 }
 
 /** What the notifications should do after the settings or Geplant changed. */
@@ -107,6 +110,13 @@ class Reminders(
                 events.replaced()
                 Notice.CookedQuestion(it, today)
             }
+            ReminderKind.WEEK_PLAN ->
+                if (CookReminder.weekPlanWanted(enabled, today, planned, recipes.observeRecipes().first())) {
+                    events.replaced()
+                    Notice.WeekPlan
+                } else {
+                    null
+                }
         }
     }
 
@@ -163,12 +173,13 @@ class Reminders(
             when (kind) {
                 ReminderKind.COOKED -> CookReminder.nextAt(now, reminder.time, reminder.enabled, planned.map { it.plannedOn })
                 ReminderKind.PROPOSAL, ReminderKind.SHOPPING -> CookReminder.nextDailyAt(now, reminder.time, reminder.enabled)
+                ReminderKind.WEEK_PLAN -> CookReminder.nextWeeklyAt(now, checkNotNull(kind.weekday), reminder.time, reminder.enabled)
             }
         }
 
     /**
      * Nothing left to say on [today]: the evening and shopping reminders once nothing is planned for
-     * it; the proposal once a main dish is planned for it, and its confirmation once its recipe is no
+     * it; the week plan once a main dish is planned for next week; the proposal once a main dish is planned for it, and its confirmation once its recipe is no
      * longer planned for it. The proposal log tells which of the two shows: "Planen" records its
      * outcome together with the plan.
      */
@@ -177,6 +188,9 @@ class Reminders(
         val all = recipes.observeRecipes().first()
         val stale = listOf(ReminderKind.COOKED, ReminderKind.SHOPPING).filterTo(mutableSetOf()) { kind ->
             CookReminder.content(settings.reminder(kind).enabled, today, planned, all) == null
+        }
+        if (!CookReminder.weekPlanWanted(settings.reminder(ReminderKind.WEEK_PLAN).enabled, today, planned, all)) {
+            stale += ReminderKind.WEEK_PLAN
         }
         val latest = events.latestToday()
         val current = if (latest?.outcome == ProposalOutcome.PLANNED_FROM_NOTIFICATION) {

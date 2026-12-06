@@ -18,6 +18,16 @@ class SuggestionRoundsTest {
     }
 
     @Test
+    fun next_fewerThanTheDefault_whenAsked() = runTest {
+        val rounds = rounds(1L..10L)
+
+        rounds.next(emptySet())
+
+        assertEquals(listOf(5L), rounds.next(planned = setOf(4L), count = 1))
+        assertEquals(emptyList<Long>(), rounds.next(planned = emptySet(), count = 0))
+    }
+
+    @Test
     fun next_excludesRecipesShownInEarlierRounds() = runTest {
         val rounds = rounds(1L..10L)
 

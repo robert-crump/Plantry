@@ -31,11 +31,19 @@ class RecipeSuggester(
     private val proteinTarget: () -> Int = { Threshold.PROTEIN.default },
     private val random: Random = Random.Default,
 ) {
-    /** Up to [count] distinct main-dish ids, none of them in [exclude]. */
-    suspend fun suggest(today: LocalDate, count: Int, exclude: Set<Long> = emptySet()): List<Long> {
+    /**
+     * Up to [count] distinct main-dish ids, none of them in [exclude], drawn from the best [poolSize];
+     * the week planner draws from more, as it shows more at once.
+     */
+    suspend fun suggest(
+        today: LocalDate,
+        count: Int,
+        exclude: Set<Long> = emptySet(),
+        poolSize: Int = SuggestionRanker.DEFAULT_POOL_SIZE,
+    ): List<Long> {
         val state = load(today)
         val candidates = state.candidates(MAIN_DISHES)
-        return SuggestionRanker.mainDishes(cooldownDays(), candidates, state.week.goalReached, proteinTarget())
+        return SuggestionRanker.mainDishes(cooldownDays(), candidates, state.week.goalReached, proteinTarget(), poolSize)
             .suggest(candidates, exclude, count, random)
     }
 

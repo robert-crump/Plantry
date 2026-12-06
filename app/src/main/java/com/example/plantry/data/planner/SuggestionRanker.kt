@@ -112,8 +112,10 @@ class SuggestionRanker(
             candidates: List<Candidate>,
             goalReached: Boolean,
             proteinTarget: Int = Threshold.PROTEIN.default,
+            poolSize: Int = DEFAULT_POOL_SIZE,
         ) = SuggestionRanker(
             listOf(CooldownTerm(cooldownDays), ProteinTerm(proteinTarget.toDouble()), PlantPointsTerm.of(candidates, goalReached)),
+            poolSize,
         )
 
         /** The boost card: cooldown and new plant points only, so a smoothie can beat a protein-rich porridge. */

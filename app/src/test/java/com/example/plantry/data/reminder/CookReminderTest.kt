@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -21,6 +22,33 @@ class CookReminderTest {
 
     private val dal = recipe(1, "Linsen-Dal")
     private val curry = recipe(2, "Curry")
+
+    @Test
+    fun nextWeeklyAt_theNextSaturdayAtTheTime_noneWhenOff() {
+        val ten = LocalTime.of(10, 0)
+        // today is a Sunday.
+        val saturday = today.plusDays(6)
+
+        assertEquals(saturday.atTime(ten), CookReminder.nextWeeklyAt(today.atTime(12, 0), DayOfWeek.SATURDAY, ten, enabled = true))
+        assertEquals(saturday.atTime(ten), CookReminder.nextWeeklyAt(saturday.atTime(9, 59), DayOfWeek.SATURDAY, ten, enabled = true))
+        assertEquals(saturday.plusWeeks(1).atTime(ten), CookReminder.nextWeeklyAt(saturday.atTime(ten), DayOfWeek.SATURDAY, ten, enabled = true))
+        assertNull(CookReminder.nextWeeklyAt(today.atTime(12, 0), DayOfWeek.SATURDAY, ten, enabled = false))
+    }
+
+    @Test
+    fun weekPlanWanted_onlyWithoutAMainDishPlannedForNextWeek() {
+        val saturday = today.plusDays(6)
+        val porridge = recipe(3, "Porridge").copy(dish = Dish.BREAKFAST)
+        val recipes = listOf(dal, porridge)
+        fun wanted(vararg planned: PlannedRecipe, enabled: Boolean = true) =
+            CookReminder.weekPlanWanted(enabled, saturday, planned.toList(), recipes)
+
+        assertTrue(wanted())
+        // Sunday is still this week; a breakfast leaves the week open.
+        assertTrue(wanted(PlannedRecipe(1, saturday.plusDays(1)), PlannedRecipe(3, saturday.plusDays(2))))
+        assertFalse(wanted(PlannedRecipe(1, saturday.plusDays(8))))
+        assertFalse(wanted(enabled = false))
+    }
 
     @Test
     fun nextAt_plannedForTodayBeforeTheTime_isThisEvening() {

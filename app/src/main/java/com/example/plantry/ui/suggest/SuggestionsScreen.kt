@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,7 +46,6 @@ import com.example.plantry.data.MealPlan
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeLine
-import com.example.plantry.data.resolve
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.RecipeThresholds
@@ -76,8 +76,6 @@ data class SuggestionCard(
     val recipeId: Long,
     val snapshot: RecipeSnapshot,
     val totalTimeMinutes: Int?,
-    /** The lines as shown in recipe order, e.g. "1 Dose Kichererbsen, 200 g Reis". */
-    val ingredients: String,
     /** The plant points the recipe would add to this week, see [WeekPlants.newPoints]. */
     val newPlantPoints: Double,
 ) {
@@ -95,8 +93,6 @@ data class SuggestionCard(
                 recipeId = recipe.id,
                 snapshot = RecipeSnapshot.of(recipe, recipeLines, ingredients, contents),
                 totalTimeMinutes = recipe.totalTimeMinutes,
-                ingredients = recipeLines.sortedBy { it.position }
-                    .joinToString(", ") { it.resolve(ingredients[it.ingredientId]?.name.orEmpty()).text },
                 newPlantPoints = week.newPoints(recipeLines.map { it.ingredientId }),
             )
         }
@@ -224,10 +220,10 @@ fun SuggestionsScreen(
                 items(current.cards, key = { it.recipeId }) { card ->
                     SuggestionCardView(
                         card,
-                        current.reachesGoal(card),
                         thresholds,
                         onClick = { onRecipeClick(card.recipeId) },
-                        onPlan = { confirmId = card.recipeId },
+                        leading = { PlanButton(onClick = { confirmId = card.recipeId }) },
+                        plantPoints = { NewPlantPointsScore(card, current.reachesGoal(card)) },
                     )
                 }
                 current.boost?.let { card ->
@@ -241,10 +237,10 @@ fun SuggestionsScreen(
                     item(key = card.recipeId) {
                         SuggestionCardView(
                             card,
-                            current.reachesGoal(card),
                             thresholds,
                             onClick = { onRecipeClick(card.recipeId) },
-                            onPlan = { confirmId = card.recipeId },
+                            leading = { PlanButton(onClick = { confirmId = card.recipeId }) },
+                            plantPoints = { NewPlantPointsScore(card, current.reachesGoal(card)) },
                         )
                     }
                 }
@@ -263,57 +259,65 @@ fun SuggestionsScreen(
     }
 }
 
+@Composable
+private fun PlanButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.plan_action))
+    }
+}
+
+/** The plant points [card] would add to this week, e.g. "+4", green when they [reachGoal]. */
+@Composable
+private fun NewPlantPointsScore(card: SuggestionCard, reachGoal: Boolean) {
+    val points = card.newPlantPoints.roundToInt()
+    PlantPointsScore(
+        text = "+$points",
+        description = stringResource(
+            if (points == 1) R.string.suggest_new_plant_points_one else R.string.suggest_new_plant_points_other,
+            points,
+        ),
+        reached = reachGoal,
+        modifier = Modifier.padding(start = 8.dp),
+    )
+}
+
 /**
- * The title row ends with the plant points the recipe adds to this week, green when they [reachGoal],
- * and the calendar button that plans it ([onPlan]).
+ * The compact suggestion card of Zufallsrezept and the week planner: [leading] (the calendar button or
+ * a tick box), the title on one line and [plantPoints] if given, then the hero values and the cooking
+ * time. Tapping the card opens the recipe ([onClick]).
  */
 @Composable
-private fun SuggestionCardView(
+fun SuggestionCardView(
     card: SuggestionCard,
-    reachGoal: Boolean,
     thresholds: RecipeThresholds,
     onClick: () -> Unit,
-    onPlan: () -> Unit,
+    leading: @Composable () -> Unit,
+    plantPoints: (@Composable () -> Unit)? = null,
 ) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    card.snapshot.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                val points = card.newPlantPoints.roundToInt()
-                PlantPointsScore(
-                    text = "+$points",
-                    description = stringResource(
-                        if (points == 1) R.string.suggest_new_plant_points_one else R.string.suggest_new_plant_points_other,
-                        points,
-                    ),
-                    reached = reachGoal,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-                IconButton(onClick = onPlan) {
-                    Icon(Icons.Filled.CalendarMonth, contentDescription = stringResource(R.string.plan_action))
+        Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
+            leading()
+            Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // As tall as the leading button, so the title lines up with its centre.
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        card.snapshot.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    plantPoints?.invoke()
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RecipeGlanceRow(
-                    card.snapshot.stats,
-                    RecipeHighlight.of(card.snapshot.stats, hasLines = true, thresholds),
-                    Modifier.weight(1f),
-                )
-                CompactCookingTimeChip(card.totalTimeMinutes, Modifier.padding(start = 8.dp))
-            }
-            if (card.ingredients.isNotEmpty()) {
-                Text(
-                    card.ingredients,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RecipeGlanceRow(
+                        card.snapshot.stats,
+                        RecipeHighlight.of(card.snapshot.stats, hasLines = true, thresholds),
+                        Modifier.weight(1f),
+                    )
+                    CompactCookingTimeChip(card.totalTimeMinutes, Modifier.padding(start = 8.dp))
+                }
             }
         }
     }
