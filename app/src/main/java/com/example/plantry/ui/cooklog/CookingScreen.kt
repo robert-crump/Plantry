@@ -286,7 +286,7 @@ data class JustLogged(val recipeId: Long, val date: LocalDate)
  * [onJustLoggedShown] clears it; [justPlannedWeek], the week planner's recipes and days, likewise
  * with [onJustPlannedWeekShown]. A long press selects a card or row, like Gmail: taps then toggle,
  * and a bar on top offers "Gekocht" (Geplant only) and "Löschen", each confirmed in a dialog.
- * The selection bar also puts the selected planned recipes on the Einkaufsliste. Outside selection,
+ * Tapping a Geplant card's date badge picks another day for it, with undo. The selection bar also puts the selected planned recipes on the Einkaufsliste. Outside selection,
  * the top bar's cart opens the Einkaufsliste ([onShoppingList]), its badge counting what is still to buy.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -377,6 +377,24 @@ fun CookingScreen(
         clearSelection()
     }
     BackHandler(enabled = selecting, onBack = ::clearSelection)
+
+    // The Geplant recipe whose date badge was tapped, to pick another day for.
+    var pickingDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    pickingDate?.let { recipeId ->
+        planned.orEmpty().firstOrNull { it.recipeId == recipeId }?.let { item ->
+            PlanDatePickerDialog(
+                date = item.planned.plannedOn,
+                today = LocalDate.now(),
+                onPick = { date ->
+                    val message = resources.getString(R.string.suggest_planned, item.snapshot.title)
+                    viewModel.plan(recipeId, date, origin = null) { previous ->
+                        showUndo(message) { viewModel.undoPlan(recipeId, previous, origin = null) }
+                    }
+                },
+                onDismiss = { pickingDate = null },
+            )
+        }
+    }
 
     // Mondays of the history weeks showing all their entries; the others show their newest few.
     var expandedWeeks by rememberSaveable { mutableStateOf(emptySet<LocalDate>()) }
@@ -585,6 +603,7 @@ fun CookingScreen(
                                     onSwiped = viewModel::swipeHintSeen,
                                     onDone = { viewModel.done(listOf(item)) },
                                     thresholds = thresholds,
+                                    onDateClick = if (selecting) null else ({ pickingDate = item.recipeId }),
                                 )
                             }
                         }
@@ -770,6 +789,8 @@ internal fun PlannedCard(
     onSwiped: () -> Unit,
     onDone: () -> Unit,
     thresholds: RecipeThresholds = RecipeThresholds(),
+    /** Tapping the date badge, to pick another day; null leaves the badge part of the card. */
+    onDateClick: (() -> Unit)? = null,
 ) {
     // Held at the edge from the swipe until the dialog is cancelled, or after "Gekocht" until the card is gone.
     var held by remember { mutableStateOf(false) }
@@ -807,7 +828,14 @@ internal fun PlannedCard(
                 containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
         ) {
-            PlannedCardContent(item.planned.plannedOn, item.snapshot, thresholds, selected)
+            val badgeModifier = if (onDateClick != null) {
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = stringResource(R.string.schedule_change_day), role = Role.Button, onClick = onDateClick)
+            } else {
+                Modifier
+            }
+            PlannedCardContent(item.planned.plannedOn, item.snapshot, thresholds, selected, badgeModifier)
         }
     }
 }
