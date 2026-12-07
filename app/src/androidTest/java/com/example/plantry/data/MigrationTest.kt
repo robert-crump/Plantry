@@ -133,6 +133,21 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate7To8_addsAnEmptyShoppingList() {
+        helper.createDatabase(DB_NAME, 7).use { db ->
+            db.execSQL("INSERT INTO recipes (id, title, source, servings) VALUES (1, 'Curry', 'Kochbuch', 2)")
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 8, true).use { db ->
+            db.query("SELECT COUNT(*) FROM shopping_recipes").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
+            db.execSQL("INSERT INTO shopping_recipes (recipeId) VALUES (1)")
+        }
+    }
+
     private companion object {
         const val DB_NAME = "migration-test"
     }

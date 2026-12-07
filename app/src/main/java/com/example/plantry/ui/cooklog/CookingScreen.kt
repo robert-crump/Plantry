@@ -29,7 +29,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -39,6 +40,8 @@ import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,6 +109,7 @@ import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.RecipeStats
 import com.example.plantry.data.RecipeThresholds
+import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.groupByWeek
 import com.example.plantry.data.weeklyPlantPoints
 import com.example.plantry.data.settings.SettingsRepository
@@ -138,7 +142,12 @@ class CookingViewModel(
     recipeRepository: RecipeRepository,
     ingredientRepository: IngredientRepository,
     private val settingsRepository: SettingsRepository,
+    private val shoppingList: ShoppingList,
 ) : ViewModel() {
+    /** The items on the Einkaufsliste still to buy, the cart's badge. */
+    val shoppingOpenCount: StateFlow<Int> = shoppingList.observe().map { it.openCount }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     /** Null until the first emission, so the empty state doesn't flash. */
     val entries: StateFlow<List<CookLog>?> = repository.observeHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -215,17 +224,33 @@ class CookingViewModel(
         viewModelScope.launch { mealPlan.undoPlan(recipeId, previous, origin) }
     }
 
-    /** The week planner's recipes on their days; [onDone] gets the entries they replaced, for [undoPlanAll]. */
-    fun planAll(plans: Map<Long, LocalDate>, onDone: (List<PlannedRecipe>) -> Unit) {
+    /**
+     * The week planner's recipes on their days and, with [shop], on the Einkaufsliste; [onDone] gets
+     * the entries they replaced and the recipes newly on the list, for [undoPlanAll].
+     */
+    fun planAll(plans: Map<Long, LocalDate>, shop: Boolean, onDone: (List<PlannedRecipe>, List<Long>) -> Unit) {
         viewModelScope.launch {
             val previous = mealPlan.planAll(plans)
+            val listed = if (shop) shoppingList.add(plans.keys) else emptyList()
             seenPlans = mealPlan.plans.value
-            onDone(previous)
+            onDone(previous, listed)
         }
     }
 
-    fun undoPlanAll(recipeIds: Collection<Long>, previous: List<PlannedRecipe>) {
-        viewModelScope.launch { mealPlan.undoPlanAll(recipeIds, previous) }
+    fun undoPlanAll(recipeIds: Collection<Long>, previous: List<PlannedRecipe>, listed: List<Long>) {
+        viewModelScope.launch {
+            mealPlan.undoPlanAll(recipeIds, previous)
+            shoppingList.remove(listed)
+        }
+    }
+
+    /** Puts the planned [items] on the Einkaufsliste; [onDone] gets those that weren't on it yet, for [undoShopping]. */
+    fun shop(items: List<PlannedItem>, onDone: (List<Long>) -> Unit) {
+        viewModelScope.launch { onDone(shoppingList.add(items.map { it.recipeId })) }
+    }
+
+    fun undoShopping(recipeIds: List<Long>) {
+        viewModelScope.launch { shoppingList.remove(recipeIds) }
     }
 }
 
@@ -237,6 +262,9 @@ private enum class SelectionAction { DONE, DELETE }
  * when Vorschläge was opened from a proposal notification.
  */
 data class JustPlanned(val recipeId: Long, val title: String, val date: LocalDate, val origin: PlanOrigin? = null)
+
+/** The week planner's recipes and days; with [shop], their ingredients go on the Einkaufsliste too. */
+data class JustPlannedWeek(val plans: Map<Long, LocalDate>, val shop: Boolean)
 
 /** A recipe and day picked on the "Kocheintrag" screen, to log with an undo snackbar. */
 data class JustLogged(val recipeId: Long, val date: LocalDate)
@@ -253,8 +281,8 @@ data class JustLogged(val recipeId: Long, val date: LocalDate)
  * [onJustLoggedShown] clears it; [justPlannedWeek], the week planner's recipes and days, likewise
  * with [onJustPlannedWeekShown]. A long press selects a card or row, like Gmail: taps then toggle,
  * and a bar on top offers "Gekocht" (Geplant only) and "Löschen", each confirmed in a dialog.
- * Outside selection, the top bar's chart icon opens Statistik ([onStats] with null); a week header's
- * plant points open it on that week (its Monday).
+ * The selection bar also puts the selected planned recipes on the Einkaufsliste. Outside selection,
+ * the top bar's cart opens the Einkaufsliste ([onShoppingList]), its badge counting what is still to buy.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -264,12 +292,12 @@ fun CookingScreen(
     onSuggest: () -> Unit,
     onPlan: () -> Unit,
     onLog: () -> Unit,
-    onStats: (week: LocalDate?) -> Unit,
+    onShoppingList: () -> Unit,
     justPlanned: JustPlanned?,
     onJustPlannedShown: () -> Unit,
     justLogged: JustLogged?,
     onJustLoggedShown: () -> Unit,
-    justPlannedWeek: Map<Long, LocalDate>?,
+    justPlannedWeek: JustPlannedWeek?,
     onJustPlannedWeekShown: () -> Unit,
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
@@ -277,6 +305,7 @@ fun CookingScreen(
     val weeklyPlantPoints by viewModel.weeklyPlantPoints.collectAsStateWithLifecycle()
     val showSwipeHint by viewModel.showSwipeHint.collectAsStateWithLifecycle()
     val thresholds by viewModel.thresholds.collectAsStateWithLifecycle()
+    val shoppingOpenCount by viewModel.shoppingOpenCount.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -307,12 +336,14 @@ fun CookingScreen(
 
     val resources = LocalContext.current.resources
     LaunchedEffect(justPlannedWeek) {
-        val plans = justPlannedWeek?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        val week = justPlannedWeek?.takeIf { it.plans.isNotEmpty() } ?: return@LaunchedEffect
+        val plans = week.plans
         onJustPlannedWeekShown()
-        viewModel.planAll(plans) { previous ->
+        viewModel.planAll(plans, week.shop) { previous, listed ->
             scrollToPlanned = plans.keys
-            val message = resources.getQuantityString(R.plurals.week_plan_saved, plans.size, plans.size)
-            showUndo(message) { viewModel.undoPlanAll(plans.keys, previous) }
+            val messageId = if (week.shop) R.plurals.week_plan_saved_shopping else R.plurals.week_plan_saved
+            val message = resources.getQuantityString(messageId, plans.size, plans.size)
+            showUndo(message) { viewModel.undoPlanAll(plans.keys, previous, listed) }
         }
     }
 
@@ -404,13 +435,30 @@ fun CookingScreen(
                         selectionCount,
                         onClose = ::clearSelection,
                         onDone = if (selectedEntries.isEmpty()) ({ confirm = SelectionAction.DONE }) else null,
+                        onShop = if (selectedEntries.isEmpty()) ({
+                            val items = selectedItems
+                            clearSelection()
+                            viewModel.shop(items) { added ->
+                                val message = if (added.isEmpty()) {
+                                    resources.getString(R.string.shopping_already_listed)
+                                } else {
+                                    resources.getQuantityString(R.plurals.shopping_added, added.size, added.size)
+                                }
+                                if (added.isEmpty()) scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+                                } else {
+                                    showUndo(message) { viewModel.undoShopping(added) }
+                                }
+                            }
+                        }) else null,
                         onDelete = { confirm = SelectionAction.DELETE },
                     )
                 } else {
                     TopAppBar(
                         title = { Text(stringResource(R.string.cooking_title)) },
                         actions = {
-                            IconButton(onClick = { onStats(null) }) { Icon(Icons.Filled.BarChart, stringResource(R.string.stats_title)) }
+                            ShoppingCartButton(shoppingOpenCount, onShoppingList)
                         },
                     )
                 }
@@ -543,7 +591,6 @@ fun CookingScreen(
                                 WeekHeader(
                                     cookWeekLabel(monday, today, locale, thisWeek, lastWeek),
                                     weeklyPlantPoints[monday],
-                                    onPlantPointsClick = { onStats(monday) },
                                 )
                             }
                             items(shownWeeks.getValue(monday), key = { it.id }) { entry ->
@@ -597,27 +644,20 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 /**
  * A week's header in the history: a thin line, then e.g. "Diese Woche" and, at the end, a leaf with
  * the week's [plantPoints] against the goal, e.g. "23/30", green and bold once reached (none while
- * still loading); tapping them calls [onPlantPointsClick]. Opaque, as it sticks at the top.
+ * still loading). Opaque, as it sticks at the top.
  */
 @Composable
-private fun WeekHeader(text: String, plantPoints: Double?, onPlantPointsClick: () -> Unit) {
+private fun WeekHeader(text: String, plantPoints: Double?) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         HorizontalDivider()
         Row(
-            // The points' own padding makes up the rest, for a larger touch target.
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val color = MaterialTheme.colorScheme.onSurfaceVariant
             Text(text, style = MaterialTheme.typography.titleSmall, color = color, modifier = Modifier.weight(1f))
             if (plantPoints != null) {
-                WeekPlantPointsScore(
-                    plantPoints,
-                    Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(onClickLabel = stringResource(R.string.cook_week_open_stats), onClick = onPlantPointsClick)
-                        .padding(8.dp),
-                )
+                WeekPlantPointsScore(plantPoints, Modifier.padding(vertical = 8.dp))
             }
         }
     }
@@ -637,16 +677,37 @@ private fun SwipeHint() {
     }
 }
 
-/** The bar replacing the app bar while entries are selected; [onDone] is null unless only Geplant entries are. */
+/** The cart opening the Einkaufsliste, with the items still to buy as a badge (none at 0). */
+@Composable
+private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
+    val description = if (openCount > 0) {
+        pluralStringResource(R.plurals.shopping_open_count, openCount, openCount)
+    } else {
+        stringResource(R.string.shopping_open)
+    }
+    IconButton(onClick = onClick) {
+        BadgedBox(badge = { if (openCount > 0) Badge { Text(openCount.toString()) } }) {
+            Icon(Icons.Filled.ShoppingCart, description)
+        }
+    }
+}
+
+/**
+ * The bar replacing the app bar while entries are selected; [onDone] and [onShop] are null unless
+ * only Geplant entries are.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionTopBar(count: Int, onClose: () -> Unit, onDone: (() -> Unit)?, onDelete: () -> Unit) {
+private fun SelectionTopBar(count: Int, onClose: () -> Unit, onDone: (() -> Unit)?, onShop: (() -> Unit)?, onDelete: () -> Unit) {
     TopAppBar(
         title = { Text(pluralStringResource(R.plurals.cook_selected, count, count)) },
         navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.cook_selection_clear)) }
         },
         actions = {
+            if (onShop != null) {
+                IconButton(onClick = onShop) { Icon(Icons.Filled.AddShoppingCart, stringResource(R.string.shopping_add)) }
+            }
             if (onDone != null) {
                 IconButton(onClick = onDone) { Icon(Icons.Filled.Check, stringResource(R.string.planned_done_action)) }
             }

@@ -17,6 +17,8 @@ import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeIngredient
 import com.example.plantry.data.RecipeStats
+import com.example.plantry.data.ShoppingRecipe
+import com.example.plantry.data.ShoppingTick
 import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.StoreSection
 import com.example.plantry.data.Threshold
@@ -85,12 +87,40 @@ class BackupRepositoryTest {
         assertTrue(json.replace(Regex("\\s+"), "").contains("\"photos\":[\"AQID/w==\",\"BA==\"]"))
         assertTrue(json.contains("\"photos\": []"))
         assertFalse(json.contains("\"photo\":"))
-        assertTrue(json.contains("\"formatVersion\": 8"))
+        assertTrue(json.contains("\"formatVersion\": 9"))
         assertTrue(json.contains("\"dish\": \"MAIN\""))
         assertFalse(json.contains("\"reviewed\""))
         assertFalse(json.contains("\"origin\""))
         assertFalse(json.contains("\"staple\""))
         assertFalse(json.contains("\"buyAsIngredientId\""))
+    }
+
+    @Test
+    fun read_dropsShoppingEntriesPointingNowhere() = runTest {
+        val file = BackupFile.decode(source.export())
+        val broken = file.copy(
+            shoppingRecipes = file.shoppingRecipes + 404L,
+            shoppingTicks = file.shoppingTicks + BackupShoppingTick(404, "G=10"),
+        )
+
+        val snapshot = broken.toSnapshot()
+
+        assertEquals(listOf(ShoppingRecipe(2), ShoppingRecipe(8)), snapshot.shoppingRecipes)
+        assertEquals(listOf(ShoppingTick(3, "PIECE=1.5")), snapshot.shoppingTicks)
+    }
+
+    @Test
+    fun read_fileWithoutShoppingList_restoresAnEmptyOne() = runTest {
+        val json = source.export()
+            .replace(Regex(""",\s*"shoppingRecipes": \[[^\]]*\]"""), "")
+            .replace(Regex(""",\s*"shoppingTicks": \[[^\]]*\]"""), "")
+            .replace("\"formatVersion\": 9", "\"formatVersion\": 8")
+
+        val snapshot = BackupFile.decode(json).toSnapshot()
+
+        assertFalse(json.contains("shopping"))
+        assertEquals(emptyList<ShoppingRecipe>(), snapshot.shoppingRecipes)
+        assertEquals(emptyList<ShoppingTick>(), snapshot.shoppingTicks)
     }
 
     @Test
@@ -124,7 +154,7 @@ class BackupRepositoryTest {
 
     @Test
     fun read_rejectsNewerFormatVersion() = runTest {
-        val newer = source.export().replace("\"formatVersion\": 8,", "\"formatVersion\": 9,")
+        val newer = source.export().replace("\"formatVersion\": 9,", "\"formatVersion\": 10,")
 
         val error = readError(newer)
 
@@ -517,6 +547,8 @@ class BackupRepositoryTest {
                 CookLogPlant(cookLogId = 3, ingredientId = null, name = "Paprika", plantPoints = 1.0),
                 CookLogPlant(cookLogId = 3, ingredientId = 14, name = "Himbeeren", plantPoints = 1.0),
             ),
+            shoppingRecipes = listOf(ShoppingRecipe(2), ShoppingRecipe(8)),
+            shoppingTicks = listOf(ShoppingTick(3, "PIECE=1.5")),
         )
     }
 

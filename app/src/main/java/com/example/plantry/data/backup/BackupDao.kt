@@ -13,6 +13,8 @@ import com.example.plantry.data.MixComponent
 import com.example.plantry.data.PlannedRecipe
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeIngredient
+import com.example.plantry.data.ShoppingRecipe
+import com.example.plantry.data.ShoppingTick
 
 /** Reads and replaces the whole database; backed by [BackupDao] in the app and by a fake in tests. */
 interface BackupStore {
@@ -54,6 +56,12 @@ abstract class BackupDao : BackupStore {
     @Query("SELECT * FROM planned_recipes ORDER BY recipeId")
     abstract suspend fun getPlanned(): List<PlannedRecipe>
 
+    @Query("SELECT * FROM shopping_recipes ORDER BY recipeId")
+    abstract suspend fun getShoppingRecipes(): List<ShoppingRecipe>
+
+    @Query("SELECT * FROM shopping_ticks ORDER BY ingredientId")
+    abstract suspend fun getShoppingTicks(): List<ShoppingTick>
+
     @Transaction
     override suspend fun snapshot() = BackupSnapshot(
         ingredients = getIngredients(),
@@ -66,12 +74,16 @@ abstract class BackupDao : BackupStore {
         components = getComponents(),
         // Their row ids aren't part of the backup.
         cookLogPlants = getCookLogPlants().map { it.copy(id = 0) },
+        shoppingRecipes = getShoppingRecipes(),
+        shoppingTicks = getShoppingTicks(),
     )
 
     /** All or nothing: a file with broken references (e.g. an alias pointing nowhere) changes nothing. */
     @Transaction
     override suspend fun replaceAll(snapshot: BackupSnapshot) {
         deleteAliases()
+        deleteShoppingRecipes()
+        deleteShoppingTicks()
         deletePlanned()
         deleteCookLogPlants()
         deleteCookLog()
@@ -89,7 +101,21 @@ abstract class BackupDao : BackupStore {
         insertCookLog(snapshot.cookLog)
         insertCookLogPlants(snapshot.cookLogPlants)
         insertPlanned(snapshot.planned)
+        insertShoppingRecipes(snapshot.shoppingRecipes)
+        insertShoppingTicks(snapshot.shoppingTicks)
     }
+
+    @Query("DELETE FROM shopping_recipes")
+    protected abstract suspend fun deleteShoppingRecipes()
+
+    @Query("DELETE FROM shopping_ticks")
+    protected abstract suspend fun deleteShoppingTicks()
+
+    @Insert
+    protected abstract suspend fun insertShoppingRecipes(recipes: List<ShoppingRecipe>)
+
+    @Insert
+    protected abstract suspend fun insertShoppingTicks(ticks: List<ShoppingTick>)
 
     @Query("DELETE FROM ingredient_aliases")
     protected abstract suspend fun deleteAliases()

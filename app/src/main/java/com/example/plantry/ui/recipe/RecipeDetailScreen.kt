@@ -24,10 +24,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RemoveShoppingCart
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -41,8 +43,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,6 +95,7 @@ import com.example.plantry.data.RecipePhotoRepository
 import com.example.plantry.data.RecipePrice
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeStats
+import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.StoreSection
 import com.example.plantry.data.resolve
 import com.example.plantry.data.settings.Settings
@@ -134,8 +139,18 @@ class RecipeDetailViewModel(
     private val compressPhoto: suspend (Uri) -> ByteArray?,
     /** For the thresholds the highlights and price band are judged by. */
     settings: StateFlow<Settings>,
+    private val shoppingList: ShoppingList,
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
+    /** Whether the recipe is on the Einkaufsliste. */
+    val listed: StateFlow<Boolean> = shoppingList.observeListed(recipeId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Puts the recipe on the Einkaufsliste, or takes it off if [listed]. */
+    fun setListed(listed: Boolean) {
+        viewModelScope.launch { if (listed) shoppingList.add(listOf(recipeId)) else shoppingList.remove(listOf(recipeId)) }
+    }
+
     /** The photos of the cookbook pages, in order; null until read. */
     val photos: StateFlow<List<ByteArray>?> = photoRepository.observe(recipeId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -226,6 +241,7 @@ fun RecipeDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val photos by viewModel.photos.collectAsStateWithLifecycle()
+    val listed by viewModel.listed.collectAsStateWithLifecycle()
     val recipe = state?.recipe
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickPlanDate by rememberSaveable { mutableStateOf(false) }
@@ -239,6 +255,20 @@ fun RecipeDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val unreadable = stringResource(R.string.photo_unreadable)
+    val addedMessage = stringResource(R.string.shopping_added_one)
+    val removedMessage = stringResource(R.string.shopping_removed)
+    val undoLabel = stringResource(R.string.action_undo)
+
+    /** Puts the recipe on the Einkaufsliste or takes it off, with undo. */
+    fun toggleListed() {
+        val listing = !listed
+        viewModel.setListed(listing)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(if (listing) addedMessage else removedMessage, actionLabel = undoLabel, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.setListed(!listing)
+        }
+    }
     val photoSource = rememberPhotoSource { uri ->
         viewModel.addPhoto(uri) { added ->
             scope.launch {
@@ -262,7 +292,16 @@ fun RecipeDetailScreen(
                     }
                 },
                 actions = {
-                    if (recipe != null) OverflowMenu(onEdit = onEdit, onDelete = { confirmDelete = true })
+                    if (recipe != null) {
+                        IconButton(onClick = ::toggleListed) {
+                            if (listed) {
+                                Icon(Icons.Filled.RemoveShoppingCart, stringResource(R.string.shopping_remove))
+                            } else {
+                                Icon(Icons.Filled.AddShoppingCart, stringResource(R.string.shopping_add))
+                            }
+                        }
+                        OverflowMenu(onEdit = onEdit, onDelete = { confirmDelete = true })
+                    }
                 },
             )
         },

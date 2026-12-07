@@ -14,6 +14,7 @@ import com.example.plantry.data.RecipePhotoRepository
 import com.example.plantry.ui.recipe.RecipeThumbnails
 import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
+import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.Transaction
 import com.example.plantry.data.backup.BackupRepository
 import com.example.plantry.data.backup.FilePhotoStore
@@ -81,6 +82,10 @@ class PlantryApplication : Application() {
             transaction,
             today,
         )
+    }
+
+    val shoppingList: ShoppingList by lazy {
+        ShoppingList(database.shoppingDao(), recipeRepository, ingredientRepository, transaction)
     }
 
     private val reminders: Reminders by lazy {

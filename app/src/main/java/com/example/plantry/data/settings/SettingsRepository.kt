@@ -75,6 +75,8 @@ data class Settings(
     val claudeCostsAccepted: Boolean = false,
     /** "Rezept-Highlights": where each recipe highlight and price band starts. */
     val thresholds: RecipeThresholds = RecipeThresholds(),
+    /** Whether "Rezepte terminieren" also puts the recipes on the Einkaufsliste; on until switched off there. */
+    val shopFromPlanner: Boolean = true,
 ) {
     val hasApiKey: Boolean get() = maskedApiKey != null
 
@@ -171,6 +173,12 @@ class SettingsRepository(
         _settings.value = load()
     }
 
+    /** "Zutaten auf die Einkaufsliste" in "Rezepte terminieren", remembered as last left. */
+    fun setShopFromPlanner(enabled: Boolean) {
+        storage.putString(KEY_SHOP_FROM_PLANNER, enabled.toString())
+        _settings.value = load()
+    }
+
     /** Kept for good, independent of the key; not part of a backup. */
     fun acceptClaudeCosts() {
         storage.putString(KEY_CLAUDE_COSTS_ACCEPTED, true.toString())
@@ -202,6 +210,7 @@ class SettingsRepository(
         swipeHintSeen = storage.getString(KEY_SWIPE_HINT_SEEN)?.toBooleanStrictOrNull() ?: false,
         claudeCostsAccepted = storage.getString(KEY_CLAUDE_COSTS_ACCEPTED)?.toBooleanStrictOrNull() ?: false,
         thresholds = RecipeThresholds.of(Threshold.entries.associateWith { storage.getString(it.storageKey)?.toIntOrNull() }),
+        shopFromPlanner = storage.getString(KEY_SHOP_FROM_PLANNER)?.toBooleanStrictOrNull() ?: true,
     )
 
     private fun parseTime(text: String): LocalTime? =
@@ -222,6 +231,7 @@ class SettingsRepository(
         const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
         const val KEY_SWIPE_HINT_SEEN = "swipe_hint_seen"
         const val KEY_CLAUDE_COSTS_ACCEPTED = "claude_costs_accepted"
+        const val KEY_SHOP_FROM_PLANNER = "shop_from_planner"
 
         const val DEFAULT_COOLDOWN_DAYS = 21
         val COOLDOWN_RANGE = 1..365

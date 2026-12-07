@@ -67,6 +67,7 @@ import com.example.plantry.ui.cooklog.CookingScreen
 import com.example.plantry.ui.cooklog.CookingViewModel
 import com.example.plantry.ui.cooklog.JustLogged
 import com.example.plantry.ui.cooklog.JustPlanned
+import com.example.plantry.ui.cooklog.JustPlannedWeek
 import com.example.plantry.ui.cooklog.RecipeSearchMode
 import com.example.plantry.ui.cooklog.RecipeSearchScreen
 import com.example.plantry.ui.cooklog.RecipeSearchViewModel
@@ -90,8 +91,8 @@ import com.example.plantry.ui.settings.BackupViewModel
 import com.example.plantry.ui.settings.AboutScreen
 import com.example.plantry.ui.settings.SettingsScreen
 import com.example.plantry.ui.settings.SettingsViewModel
-import com.example.plantry.ui.stats.StatsScreen
-import com.example.plantry.ui.stats.StatsViewModel
+import com.example.plantry.ui.shopping.ShoppingListScreen
+import com.example.plantry.ui.shopping.ShoppingListViewModel
 import com.example.plantry.ui.suggest.SuggestionsScreen
 import com.example.plantry.ui.suggest.SuggestionsViewModel
 import kotlinx.coroutines.flow.map
@@ -119,6 +120,8 @@ data class ScheduleRoute(val recipeIds: List<Long>, val nextWeek: Boolean)
 /** Saved-state keys with which the week planner hands its recipes and days (epoch days), index by index, back to Speiseplan. */
 private const val JUST_PLANNED_WEEK_IDS = "justPlannedWeekIds"
 private const val JUST_PLANNED_WEEK_DAYS = "justPlannedWeekDays"
+/** Whether the week planner's recipes go on the Einkaufsliste too. */
+private const val JUST_PLANNED_WEEK_SHOP = "justPlannedWeekShop"
 
 /**
  * Saved-state keys with which "Vorschlag" and "Planen" hand the recipe and day (epoch day) to plan
@@ -209,9 +212,9 @@ data class IngredientCreateRoute(
     )
 }
 
-/** [week]: the epoch day of a week to open on, from a Speiseplan week header; null for the current one. */
+/** The Einkaufsliste, from the cart on Speiseplan. */
 @Serializable
-data class StatsRoute(val week: Long? = null)
+object ShoppingListRoute
 
 @Serializable
 object SettingsRoute
@@ -371,13 +374,13 @@ fun PlantryNavHost(
                     val justPlannedWeekIds by handle.getStateFlow<LongArray?>(JUST_PLANNED_WEEK_IDS, null).collectAsStateWithLifecycle()
                     CookingScreen(
                         viewModel = viewModel {
-                            CookingViewModel(cookLogRepository, app.mealPlan, recipeRepository, ingredientRepository, settingsRepository)
+                            CookingViewModel(cookLogRepository, app.mealPlan, recipeRepository, ingredientRepository, settingsRepository, app.shoppingList)
                         },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
                         onSuggest = { navController.navigate(SuggestionsRoute()) },
                         onPlan = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Plan)) },
                         onLog = { navController.navigate(RecipeSearchRoute(RecipeSearchMode.Log)) },
-                        onStats = { week -> navController.navigate(StatsRoute(week?.toEpochDay())) },
+                        onShoppingList = { navController.navigate(ShoppingListRoute) },
                         justPlanned = justPlanned,
                         onJustPlannedShown = handle::clearJustPlanned,
                         justLogged = justLoggedId?.let { JustLogged(it, LocalDate.ofEpochDay(justLoggedDay)) },
@@ -387,11 +390,12 @@ fun PlantryNavHost(
                         },
                         justPlannedWeek = justPlannedWeekIds?.let { ids ->
                             val days = handle.get<LongArray>(JUST_PLANNED_WEEK_DAYS) ?: LongArray(0)
-                            ids.toList().zip(days.map(LocalDate::ofEpochDay)).toMap()
+                            JustPlannedWeek(ids.toList().zip(days.map(LocalDate::ofEpochDay)).toMap(), handle.get<Boolean>(JUST_PLANNED_WEEK_SHOP) ?: false)
                         },
                         onJustPlannedWeekShown = {
                             handle[JUST_PLANNED_WEEK_IDS] = null
                             handle[JUST_PLANNED_WEEK_DAYS] = null
+                            handle[JUST_PLANNED_WEEK_SHOP] = null
                         },
                     )
                 }
@@ -448,7 +452,7 @@ fun PlantryNavHost(
                                 ingredientRepository,
                                 cookLogRepository,
                                 app.mealPlan,
-                                settingsRepository.settings,
+                                settingsRepository,
                                 route.recipeIds,
                                 route.nextWeek,
                                 createSavedStateHandle(),
@@ -456,10 +460,11 @@ fun PlantryNavHost(
                         },
                         onBack = { navController.popBackStack() },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
-                        onSave = { plans ->
+                        onSave = { plans, shop ->
                             askForNotifications()
                             navController.getBackStackEntry<CookingRoute>().savedStateHandle.let { handle ->
-                                // The days first: Speiseplan reacts to the ids.
+                                // The days and the list first: Speiseplan reacts to the ids.
+                                handle[JUST_PLANNED_WEEK_SHOP] = shop
                                 handle[JUST_PLANNED_WEEK_DAYS] = plans.values.map { it.toEpochDay() }.toLongArray()
                                 handle[JUST_PLANNED_WEEK_IDS] = plans.keys.toLongArray()
                             }
@@ -491,13 +496,11 @@ fun PlantryNavHost(
                         },
                     )
                 }
-                composable<StatsRoute> { entry ->
-                    StatsScreen(
-                        viewModel = viewModel { StatsViewModel(cookLogRepository) },
+                composable<ShoppingListRoute> {
+                    ShoppingListScreen(
+                        viewModel = viewModel { ShoppingListViewModel(app.shoppingList) },
                         onBack = { navController.popBackStack() },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
-                        onIngredientClick = { navController.navigate(IngredientDetailRoute(it)) },
-                        openWeek = entry.toRoute<StatsRoute>().week?.let(LocalDate::ofEpochDay),
                     )
                 }
                 composable<RecipeListRoute> { entry ->
@@ -529,6 +532,7 @@ fun PlantryNavHost(
                                 app.recipePhotoRepository,
                                 app.photoCompressor::compress,
                                 settingsRepository.settings,
+                                app.shoppingList,
                             )
                         },
                         onBack = { navController.popBackStack() },

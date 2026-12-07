@@ -2,13 +2,16 @@ package com.example.plantry.ui.discover
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -27,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
@@ -50,7 +55,7 @@ import com.example.plantry.data.RecipeRepository
 import com.example.plantry.data.RecipeSnapshot
 import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.planner.WeekPlanDates
-import com.example.plantry.data.settings.Settings
+import com.example.plantry.data.settings.SettingsRepository
 import com.example.plantry.ui.cooklog.PlanDayPickerDialog
 import com.example.plantry.ui.cooklog.PlannedCardContent
 import com.example.plantry.ui.currentLocale
@@ -79,7 +84,7 @@ class ScheduleViewModel(
     private val ingredientRepository: IngredientRepository,
     private val cookLogRepository: CookLogRepository,
     private val mealPlan: MealPlan,
-    settings: StateFlow<Settings>,
+    private val settingsRepository: SettingsRepository,
     private val recipeIds: List<Long>,
     private val nextWeek: Boolean,
     private val handle: SavedStateHandle,
@@ -90,9 +95,17 @@ class ScheduleViewModel(
     /** Sorted by day, see [byDate]; null until loaded. */
     val recipes: StateFlow<List<ScheduledRecipe>?> = _recipes.asStateFlow()
 
+    private val settings = settingsRepository.settings
+
     /** What the glance rows judge their hero stats by. */
     val thresholds: StateFlow<RecipeThresholds> = settings.map { it.thresholds }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settings.value.thresholds)
+
+    /** "Zutaten auf die Einkaufsliste", as last left. */
+    val shop: StateFlow<Boolean> = settings.map { it.shopFromPlanner }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), settings.value.shopFromPlanner)
+
+    fun setShop(enabled: Boolean) = settingsRepository.setShopFromPlanner(enabled)
 
     init {
         viewModelScope.launch {
@@ -144,7 +157,8 @@ class ScheduleViewModel(
 /**
  * "Rezepte terminieren", step two after Entdecken: the ticked recipes as on Geplant, by day. Tapping
  * the date badge picks another day; tapping the rest opens the recipe ([onRecipeClick]). "Speichern"
- * hands the recipes and days to [onSave]; back returns to Entdecken with the ticks kept.
+ * hands the recipes and days to [onSave], with whether "Zutaten auf die Einkaufsliste" is on; back
+ * returns to Entdecken with the ticks kept.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,9 +166,10 @@ fun ScheduleScreen(
     viewModel: ScheduleViewModel,
     onBack: () -> Unit,
     onRecipeClick: (Long) -> Unit,
-    onSave: (plans: Map<Long, LocalDate>) -> Unit,
+    onSave: (plans: Map<Long, LocalDate>, shop: Boolean) -> Unit,
 ) {
     val recipes by viewModel.recipes.collectAsStateWithLifecycle()
+    val shop by viewModel.shop.collectAsStateWithLifecycle()
     val thresholds by viewModel.thresholds.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -169,11 +184,23 @@ fun ScheduleScreen(
         },
         bottomBar = {
             val current = recipes
-            Button(
-                onClick = { current?.let { list -> onSave(list.associate { it.recipeId to it.date }) } },
-                enabled = !current.isNullOrEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.action_save)) }
+            Column {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = shop, role = Role.Switch, onValueChange = viewModel::setShop)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.schedule_add_to_shopping), Modifier.weight(1f))
+                    Switch(checked = shop, onCheckedChange = null)
+                }
+                Button(
+                    onClick = { current?.let { list -> onSave(list.associate { it.recipeId to it.date }, shop) } },
+                    enabled = !current.isNullOrEmpty(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.action_save)) }
+            }
         },
     ) { padding ->
         val list = recipes ?: return@Scaffold

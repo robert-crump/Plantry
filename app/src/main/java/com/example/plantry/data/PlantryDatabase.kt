@@ -18,8 +18,9 @@ import com.example.plantry.data.backup.BackupDao
     entities = [
         Recipe::class, Ingredient::class, IngredientUnit::class, RecipeIngredient::class, CookLog::class,
         IngredientAlias::class, PlannedRecipe::class, MixComponent::class, CookLogPlant::class, ProposalEvent::class,
+        ShoppingRecipe::class, ShoppingTick::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         // Adds the mix components ("Enthält").
         AutoMigration(from = 1, to = 2),
@@ -33,6 +34,8 @@ import com.example.plantry.data.backup.BackupDao
         AutoMigration(from = 5, to = 6),
         // Adds the recipes' notes; existing recipes have none.
         AutoMigration(from = 6, to = 7),
+        // Adds the Einkaufsliste, empty.
+        AutoMigration(from = 7, to = 8),
     ],
 )
 @TypeConverters(Converters::class)
@@ -49,6 +52,8 @@ abstract class PlantryDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
 
     abstract fun proposalEventDao(): ProposalEventDao
+
+    abstract fun shoppingDao(): ShoppingDao
 
     class BackfillCookLogPlants : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL(CookLogPlant.BACKFILL_SQL)

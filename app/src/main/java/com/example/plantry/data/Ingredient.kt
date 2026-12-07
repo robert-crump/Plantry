@@ -61,7 +61,7 @@ enum class PieceUnit(val singular: String, val plural: String) {
 
 /** Kept: a navigation route carries it, see IngredientCreateRoute. */
 @Keep
-enum class StoreSection { PRODUCE, DAIRY_CHILLED, DRY_GOODS, FROZEN, OTHER }
+enum class StoreSection { PRODUCE, DRY_GOODS, DAIRY_CHILLED, FROZEN, OTHER }
 
 @Keep
 enum class PlantPoints(val value: Double) { ONE(1.0), QUARTER(0.25), ZERO(0.0) }

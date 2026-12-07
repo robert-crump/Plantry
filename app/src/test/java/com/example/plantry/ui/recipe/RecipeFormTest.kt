@@ -510,13 +510,13 @@ class RecipeFormTest {
             listOf(
                 ChecklistGroup(null, listOf(1)),
                 ChecklistGroup(StoreSection.PRODUCE, listOf(5)),
-                ChecklistGroup(StoreSection.DAIRY_CHILLED, listOf(0)),
                 ChecklistGroup(StoreSection.DRY_GOODS, listOf(2, 4)),
+                ChecklistGroup(StoreSection.DAIRY_CHILLED, listOf(0)),
                 ChecklistGroup(StoreSection.OTHER, listOf(3)),
             ),
             checklist.checklistGroups(sections),
         )
-        assertEquals(listOf(1, 5, 0, 2, 4, 3), checklist.checklistOrder(sections))
+        assertEquals(listOf(1, 5, 2, 4, 0, 3), checklist.checklistOrder(sections))
     }
 
     @Test
@@ -533,7 +533,7 @@ class RecipeFormTest {
 
         assertEquals(5, checklist.nextProblem(1, order))
         assertEquals(4, checklist.nextProblem(5, order))
-        assertEquals(4, checklist.nextProblem(0, order))
+        assertEquals(3, checklist.nextProblem(0, order))
         assertEquals(1, checklist.nextProblem(3, order))
     }
 
@@ -572,8 +572,8 @@ class RecipeFormTest {
             listOf(
                 ChecklistGroup(null, listOf(1)),
                 ChecklistGroup(StoreSection.PRODUCE, listOf(5)),
-                ChecklistGroup(StoreSection.DAIRY_CHILLED, listOf(0)),
                 ChecklistGroup(StoreSection.DRY_GOODS, listOf(2, 3)),
+                ChecklistGroup(StoreSection.DAIRY_CHILLED, listOf(0)),
                 ChecklistGroup(StoreSection.OTHER, listOf(4)),
             ),
             moved.checklistGroups(sections),

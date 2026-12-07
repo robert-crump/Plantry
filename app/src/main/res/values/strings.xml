@@ -243,7 +243,6 @@
     <string name="cook_week_this">Diese Woche</string>
     <string name="cook_week_last">Letzte Woche</string>
     <string name="cook_week_plant_points">%1$d von %2$d Pflanzenpunkten</string>
-    <string name="cook_week_open_stats">Statistik der Woche öffnen</string>
     <plurals name="cook_week_more">
         <item quantity="one">+ %1$d weiterer Eintrag</item>
         <item quantity="other">+ %1$d weitere Einträge</item>
@@ -326,6 +325,10 @@
     <plurals name="week_plan_saved">
         <item quantity="one">%1$d Rezept geplant</item>
         <item quantity="other">%1$d Rezepte geplant</item>
+    </plurals>
+    <plurals name="week_plan_saved_shopping">
+        <item quantity="one">%1$d Rezept geplant und auf der Einkaufsliste</item>
+        <item quantity="other">%1$d Rezepte geplant und auf der Einkaufsliste</item>
     </plurals>
     <string name="week_plan_channel">Wochenplanung</string>
     <string name="week_plan_channel_description">Erinnert samstags daran, die nächste Woche zu planen</string>
@@ -688,71 +691,31 @@
     <string name="about_source_usda">USDA FoodData Central</string>
     <string name="about_source_usda_summary">Nährwerte aus SR Legacy (April 2018), gemeinfrei (CC0 1.0). U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, 2019. fdc.nal.usda.gov</string>
     <string name="about_version">Version %1$s</string>
-    <!-- Statistik -->
-    <string name="stats_title">Statistik</string>
-    <string name="stats_range_week">Woche</string>
-    <string name="stats_range_month">Monat</string>
-    <string name="stats_range_quarter">3 Monate</string>
-    <string name="stats_previous">Vorheriger Zeitraum</string>
-    <string name="stats_next">Nächster Zeitraum</string>
-    <string name="stats_today">Zurück zu heute</string>
-    <string name="stats_empty">Noch keine Einträge. Logge gekochte Rezepte, um Statistiken zu sehen.</string>
-    <string name="stats_plant_points_title">Pflanzenpunkte</string>
-    <!-- %1$d is the weekly plant points goal; follows the week's points in large type -->
-    <string name="stats_week_of_goal">von %1$d Pflanzenpunkten</string>
-    <string name="stats_week_so_far">bisher</string>
-    <string name="stats_goal_reached">Ziel erreicht</string>
-    <!-- Follows the average in large type -->
-    <plurals name="stats_plant_points_per_week">
-        <item quantity="one">Pflanzenpunkt pro Woche (Ø)</item>
-        <item quantity="other">Pflanzenpunkte pro Woche (Ø)</item>
+    <!-- Einkaufsliste -->
+    <string name="shopping_title">Einkaufsliste</string>
+    <string name="shopping_open">Einkaufsliste öffnen</string>
+    <plurals name="shopping_open_count">
+        <item quantity="one">Einkaufsliste, %1$d offener Artikel</item>
+        <item quantity="other">Einkaufsliste, %1$d offene Artikel</item>
     </plurals>
-    <!-- Follows a tapped week's points in large type -->
-    <plurals name="stats_plant_points">
-        <item quantity="one">Pflanzenpunkt</item>
-        <item quantity="other">Pflanzenpunkte</item>
+    <string name="shopping_clear">Einkaufsliste leeren</string>
+    <string name="shopping_cleared">Einkaufsliste geleert</string>
+    <string name="shopping_empty">Die Einkaufsliste ist leer.</string>
+    <string name="shopping_empty_hint">Rezepte über Speiseplan oder ein Rezept hinzufügen.</string>
+    <plurals name="shopping_for_recipes">
+        <item quantity="one">Für %1$d Rezept</item>
+        <item quantity="other">Für %1$d Rezepte</item>
     </plurals>
-    <!-- %1$d weeks of %2$d reached the goal; the quantity is %2$d -->
-    <plurals name="stats_goal_weeks">
-        <item quantity="one">Ziel in %1$d von %2$d Woche erreicht</item>
-        <item quantity="other">Ziel in %1$d von %2$d Wochen erreicht</item>
+    <string name="shopping_remove_recipe">%1$s von der Einkaufsliste nehmen</string>
+    <string name="shopping_recipe_removed">%1$s von der Einkaufsliste genommen</string>
+    <string name="shopping_add">Auf die Einkaufsliste</string>
+    <string name="shopping_remove">Von der Einkaufsliste nehmen</string>
+    <plurals name="shopping_added">
+        <item quantity="one">%1$d Rezept auf der Einkaufsliste</item>
+        <item quantity="other">%1$d Rezepte auf der Einkaufsliste</item>
     </plurals>
-    <string name="stats_no_finished_week">Noch keine abgeschlossene Woche</string>
-    <!-- %1$d is the goal, %2$s the weeks, e.g. "5.–11. Okt: 23, 12.–18. Okt: 31" -->
-    <string name="stats_plant_points_chart">Balkendiagramm der Pflanzenpunkte pro Woche, Ziel %1$d. %2$s</string>
-    <!-- One week in the chart description: %1$s the week, %2$d its points -->
-    <string name="stats_chart_week">%1$s: %2$d</string>
-    <string name="stats_protein_title">Protein</string>
-    <string name="stats_fibre_title">Ballaststoffe</string>
-    <!-- Follows a nutrient's average in large type; %1$s is the nutrient, e.g. "Protein" -->
-    <string name="stats_grams_per_day">g %1$s pro Tag (Ø)</string>
-    <!-- Follows a tapped day's amount in large type; %1$s is the nutrient -->
-    <string name="stats_grams">g %1$s</string>
-    <!-- %1$d days with entries, %2$d grams in total; the quantity is %1$d -->
-    <plurals name="stats_logged_days">
-        <item quantity="one">An %1$d Tag geloggt, insgesamt %2$d g</item>
-        <item quantity="other">An %1$d Tagen geloggt, insgesamt %2$d g</item>
-    </plurals>
-    <string name="stats_no_entries">Keine Einträge</string>
-    <!-- %1$s is the nutrient, %2$s the days, e.g. "Mo, 12. Okt: 64, Di, 13. Okt: 48" -->
-    <string name="stats_nutrient_chart">Balkendiagramm: %1$s in Gramm pro Tag. %2$s</string>
-    <!-- %1$s is the nutrient, %2$s the weeks with their daily average -->
-    <string name="stats_nutrient_chart_weekly">Balkendiagramm: %1$s in Gramm pro Tag, Durchschnitt je Woche. %2$s</string>
-    <string name="stats_top_recipes_title">Meistgekochte Rezepte</string>
-    <string name="stats_top_plants_title">Top-Pflanzen</string>
-    <string name="stats_top_empty">Keine Einträge in diesem Zeitraum</string>
-    <!-- How often a recipe or plant appears in the period, e.g. "4×" -->
-    <string name="stats_times">%1$d×</string>
-    <!-- After a herb or spice worth a quarter point -->
-    <string name="stats_quarter_point">¼</string>
-    <!-- Screen reader: %1$s the recipe, %2$d how often it was cooked -->
-    <plurals name="stats_times_cooked">
-        <item quantity="one">%1$s, %2$d-mal gekocht</item>
-        <item quantity="other">%1$s, %2$d-mal gekocht</item>
-    </plurals>
-    <!-- Screen reader: %1$s the plant (with its points if a quarter), %2$d the number of entries -->
-    <plurals name="stats_times_used">
-        <item quantity="one">%1$s, in %2$d Gericht</item>
-        <item quantity="other">%1$s, in %2$d Gerichten</item>
-    </plurals>
+    <string name="shopping_added_one">Auf der Einkaufsliste</string>
+    <string name="shopping_already_listed">Schon auf der Einkaufsliste</string>
+    <string name="shopping_removed">Von der Einkaufsliste genommen</string>
+    <string name="schedule_add_to_shopping">Zutaten auf die Einkaufsliste</string>
 </resources>

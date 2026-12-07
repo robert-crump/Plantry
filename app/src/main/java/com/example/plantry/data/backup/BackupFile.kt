@@ -15,6 +15,8 @@ import com.example.plantry.data.PieceUnit
 import com.example.plantry.data.PlantPoints
 import com.example.plantry.data.Price
 import com.example.plantry.data.PlannedRecipe
+import com.example.plantry.data.ShoppingRecipe
+import com.example.plantry.data.ShoppingTick
 import com.example.plantry.data.Recipe
 import com.example.plantry.data.RecipeIngredient
 import com.example.plantry.data.RecipeStats
@@ -51,6 +53,9 @@ data class BackupFile(
     val aliases: List<BackupAlias>,
     /** Geplant. */
     val planned: List<BackupPlanned>,
+    /** The Einkaufsliste: its recipes' ids and its ticks. */
+    val shoppingRecipes: List<Long> = emptyList(),
+    val shoppingTicks: List<BackupShoppingTick> = emptyList(),
 ) {
     companion object {
         /**
@@ -64,9 +69,10 @@ data class BackupFile(
          * 6 adds the cooking steps ([BackupRecipe.steps]); an earlier file's recipes have none.
          * 7 adds the notes ([BackupRecipe.notes]); an earlier file's recipes have none.
          * 8 adds the Rezept-Highlights thresholds ([BackupSettings.thresholds]); an earlier file's
-         * are the defaults.
+         * are the defaults. 9 adds the Einkaufsliste ([shoppingRecipes], [shoppingTicks]); an
+         * earlier file's is empty.
          */
-        const val FORMAT_VERSION = 8
+        const val FORMAT_VERSION = 9
 
         /** The oldest format since the restart; still read. */
         private const val FIRST_FORMAT_VERSION = 1
@@ -231,6 +237,10 @@ data class BackupAlias(val wording: String, val ingredientId: Long)
 @Serializable
 data class BackupPlanned(val recipeId: Long, val plannedOn: String)
 
+/** [amounts] as in [com.example.plantry.data.ShoppingItem.amountsKey]. */
+@Serializable
+data class BackupShoppingTick(val ingredientId: Long, val amounts: String)
+
 /** All database content, as exported and restored. */
 data class BackupSnapshot(
     val ingredients: List<Ingredient>,
@@ -242,6 +252,8 @@ data class BackupSnapshot(
     val units: List<IngredientUnit> = emptyList(),
     val components: List<MixComponent> = emptyList(),
     val cookLogPlants: List<CookLogPlant> = emptyList(),
+    val shoppingRecipes: List<ShoppingRecipe> = emptyList(),
+    val shoppingTicks: List<ShoppingTick> = emptyList(),
 )
 
 /** Recipe photos by recipe id, the pages in order; a recipe without photos may be missing. */
@@ -280,6 +292,8 @@ fun BackupSnapshot.toFile(photos: Photos, settings: BackupSettings): BackupFile 
         },
         aliases = aliases.map { BackupAlias(it.wording, it.ingredientId) },
         planned = planned.map { BackupPlanned(it.recipeId, it.plannedOn.toString()) },
+        shoppingRecipes = shoppingRecipes.map { it.recipeId },
+        shoppingTicks = shoppingTicks.map { BackupShoppingTick(it.ingredientId, it.amounts) },
     )
 }
 
@@ -327,6 +341,10 @@ fun BackupFile.toSnapshot(): BackupSnapshot = try {
             } ?: log.recipeId?.let(ingredientIdsByRecipe::get)?.let { CookLogPlant.of(it, ingredientsById, contents) }.orEmpty()
             plants.map { it.copy(cookLogId = log.id) }
         },
+        // The list is a convenience: entries pointing nowhere are dropped rather than failing the restore.
+        shoppingRecipes = shoppingRecipes.distinct().filter(ingredientIdsByRecipe::containsKey).map(::ShoppingRecipe),
+        shoppingTicks = shoppingTicks.distinctBy { it.ingredientId }.filter { it.ingredientId in ingredientsById }
+            .map { ShoppingTick(it.ingredientId, it.amounts) },
     )
 } catch (e: DateTimeParseException) {
     throw InvalidBackupException(InvalidBackupException.Reason.NOT_A_BACKUP, e)
