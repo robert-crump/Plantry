@@ -18,8 +18,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.RemoveShoppingCart
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -93,7 +96,7 @@ class ShoppingListViewModel(private val shoppingList: ShoppingList) : ViewModel(
 /**
  * The Einkaufsliste: on top, collapsed, the recipes it is for (a title opens the recipe, ✕ takes it
  * off); below, their ingredients by store section. Tapping an item ticks it off, crossed out and in
- * place. "Einkaufsliste leeren" empties it at once, with undo.
+ * place. "Einkaufsliste leeren" in the overflow menu empties it at once, with undo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,11 +131,9 @@ fun ShoppingListScreen(
                 },
                 actions = {
                     if (content?.isEmpty == false) {
-                        IconButton(onClick = {
+                        OverflowMenu(onClear = {
                             viewModel.clear { cleared -> showUndo(clearedMessage) { viewModel.restore(cleared) } }
-                        }) {
-                            Icon(Icons.Filled.RemoveShoppingCart, stringResource(R.string.shopping_clear))
-                        }
+                        })
                     }
                 },
             )
@@ -186,6 +187,27 @@ fun ShoppingListScreen(
                     ItemRow(item, onTicked = { viewModel.setTicked(item, it) })
                 }
             }
+        }
+    }
+}
+
+/** "Einkaufsliste leeren" behind the overflow icon. */
+@Composable
+private fun OverflowMenu(onClear: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.shopping_clear)) },
+                leadingIcon = { Icon(Icons.Filled.DeleteSweep, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onClear()
+                },
+            )
         }
     }
 }

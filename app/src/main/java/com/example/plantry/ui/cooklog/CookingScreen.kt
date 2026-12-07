@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -41,6 +42,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Badge
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -85,6 +88,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -677,7 +682,10 @@ private fun SwipeHint() {
     }
 }
 
-/** The cart opening the Einkaufsliste, with the items still to buy as a badge (none at 0). */
+/**
+ * The cart opening the Einkaufsliste, with the items still to buy as a badge (none at 0, "99+"
+ * above 99). Not an IconButton: that clips its content to a circle, which cut off a two-digit badge.
+ */
 @Composable
 private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
     val description = if (openCount > 0) {
@@ -685,9 +693,21 @@ private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
     } else {
         stringResource(R.string.shopping_open)
     }
-    IconButton(onClick = onClick) {
-        BadgedBox(badge = { if (openCount > 0) Badge { Text(openCount.toString()) } }) {
-            Icon(Icons.Filled.ShoppingCart, description)
+    Box(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = false, radius = 20.dp),
+                role = Role.Button,
+                onClickLabel = null,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        BadgedBox(badge = { if (openCount > 0) Badge { Text(if (openCount > 99) "99+" else openCount.toString()) } }) {
+            Icon(Icons.Filled.ShoppingCart, contentDescription = null)
         }
     }
 }
