@@ -111,6 +111,20 @@ class ShoppingListContentTest {
         assertEquals("CLOVE=2;G=10", key)
     }
 
+    @Test
+    fun missingPrices_listsUnpricedItemsInDisplayOrder_tickedOrNot() {
+        val priced = ingredients + mapOf(
+            garlic.id to garlic.copy(price = Price(8.0, java.time.LocalDate.of(2026, 1, 1))),
+            rice.id to rice.copy(price = Price(2.0, java.time.LocalDate.of(2026, 1, 1))),
+        )
+        val unticked = ShoppingListContent.of(listOf(10L, 11L), recipes, lines, priced, emptyList())
+        val onions = unticked.sections.flatMap { it.items }.single { it.name == "Zwiebel" }
+        val content = ShoppingListContent.of(listOf(10L, 11L), recipes, lines, priced, listOf(ShoppingTick(onion.id, onions.amountsKey)))
+
+        assertEquals(listOf("Äpfel", "Zwiebel", "Salz"), content.missingPrices.map { it.name })
+        assertTrue(content.missingPrices.single { it.name == "Zwiebel" }.ticked)
+    }
+
     private fun line(recipe: Recipe, ingredient: Ingredient, amount: Double, unit: LineUnit) =
         RecipeLine(id = nextLineId++, recipeId = recipe.id, position = 0, amount = amount, unit = unit, ingredientId = ingredient.id)
 

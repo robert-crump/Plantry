@@ -109,7 +109,6 @@ class BackupViewModel(
 @Composable
 fun BackupSection(viewModel: BackupViewModel, snackbarHostState: SnackbarHostState) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val resources = LocalResources.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME_TYPE)) { uri ->
         uri?.let(viewModel::export)
     }
@@ -157,7 +156,14 @@ fun BackupSection(viewModel: BackupViewModel, snackbarHostState: SnackbarHostSta
         )
     }
 
-    val message = state.message
+    BackupMessages(viewModel, snackbarHostState)
+}
+
+/** Shows [viewModel]'s result message once in [snackbarHostState]. */
+@Composable
+fun BackupMessages(viewModel: BackupViewModel, snackbarHostState: SnackbarHostState) {
+    val message = viewModel.state.collectAsStateWithLifecycle().value.message
+    val resources = LocalResources.current
     LaunchedEffect(message) {
         if (message != null) {
             // Also consumed when leaving Settings cancels the snackbar, so it isn't shown again on return.
@@ -170,4 +176,5 @@ fun BackupSection(viewModel: BackupViewModel, snackbarHostState: SnackbarHostSta
     }
 }
 
-private const val MIME_TYPE = "application/json"
+const val BACKUP_MIME_TYPE = "application/json"
+private const val MIME_TYPE = BACKUP_MIME_TYPE

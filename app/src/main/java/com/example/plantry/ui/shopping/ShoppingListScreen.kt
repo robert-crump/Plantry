@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -95,7 +96,8 @@ class ShoppingListViewModel(private val shoppingList: ShoppingList) : ViewModel(
 /**
  * The Einkaufsliste: on top, collapsed, the recipes it is for (a title opens the recipe, ✕ takes it
  * off); below, their ingredients by store section. Tapping an item ticks it off, crossed out and in
- * place. "Einkaufsliste leeren" in the overflow menu empties it at once, with undo.
+ * place. "Einkaufsliste leeren" in the overflow menu empties it at once, with undo. At the bottom,
+ * "Preise fehlen" lists the items without a price; tapping one opens [onMissingPrice].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +105,7 @@ fun ShoppingListScreen(
     viewModel: ShoppingListViewModel,
     onBack: () -> Unit,
     onRecipeClick: (Long) -> Unit,
+    onMissingPrice: (ingredientId: Long) -> Unit,
 ) {
     val content by viewModel.content.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -184,6 +187,22 @@ fun ShoppingListScreen(
                 }
                 items(section.items, key = { "item-${it.ingredientId}" }) { item ->
                     ItemRow(item, onTicked = { viewModel.setTicked(item, it) })
+                }
+            }
+            val missingPrices = list.missingPrices
+            if (missingPrices.isNotEmpty()) {
+                item(key = "missing-prices") {
+                    Column {
+                        HorizontalDivider(Modifier.padding(top = 16.dp))
+                        Text(
+                            stringResource(R.string.shopping_missing_prices),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                }
+                items(missingPrices, key = { "missing-${it.ingredientId}" }) { item ->
+                    MissingPriceRow(item.name, onClick = { onMissingPrice(item.ingredientId) })
                 }
             }
         }
@@ -271,5 +290,17 @@ private fun ItemRow(item: ShoppingItem, onTicked: (Boolean) -> Unit) {
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
+    }
+}
+
+/** An item of "Preise fehlen": its name and a chevron; tapping opens the ingredient to add a price. */
+@Composable
+private fun MissingPriceRow(name: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -89,6 +89,8 @@ data class ShoppingItem(
     /** One per unit, counted units first, then g and ml; empty when every line has no amount. */
     val amounts: List<ShoppingAmount>,
     val ticked: Boolean,
+    /** False when the ingredient has no price yet; see [ShoppingListContent.missingPrices]. */
+    val priced: Boolean = true,
 ) {
     /** E.g. "2 Zehen + 10 g"; empty without amounts. */
     val amountText: String get() = amounts.joinToString(" + ") { it.text }
@@ -115,6 +117,9 @@ data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sectio
     val openCount: Int get() = sections.sumOf { section -> section.items.count { !it.ticked } }
 
     val isEmpty: Boolean get() = recipes.isEmpty()
+
+    /** "Preise fehlen": the items without a price, ticked or not, in the order shown above. */
+    val missingPrices: List<ShoppingItem> get() = sections.flatMap { section -> section.items.filterNot { it.priced } }
 
     companion object {
         val EMPTY = ShoppingListContent(emptyList(), emptyList())
@@ -148,7 +153,10 @@ data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sectio
                         .map { (unit, unitLines) -> ShoppingAmount(unitLines.sumOf { it.amount }, unit) }
                         .sortedBy { unitOrder(it.unit) }
                     val key = ShoppingItem.amountsKey(amounts)
-                    ShoppingItem(ingredientId, ingredient.name.trim(), ingredient.storeSection, amounts, tickedAmounts[ingredientId] == key)
+                    ShoppingItem(
+                        ingredientId, ingredient.name.trim(), ingredient.storeSection, amounts, tickedAmounts[ingredientId] == key,
+                        priced = ingredient.price != null,
+                    )
                 }
             val sections = items.groupBy { it.section }
                 .toSortedMap()

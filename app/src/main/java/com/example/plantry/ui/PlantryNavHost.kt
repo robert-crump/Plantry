@@ -1,6 +1,8 @@
 package com.example.plantry.ui
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +91,8 @@ import com.example.plantry.ui.recipe.RecipeEditScreen
 import com.example.plantry.ui.recipe.RecipeEditViewModel
 import com.example.plantry.ui.recipe.RecipeListScreen
 import com.example.plantry.ui.recipe.RecipeListViewModel
+import com.example.plantry.ui.settings.BACKUP_MIME_TYPE
+import com.example.plantry.ui.settings.BackupMessages
 import com.example.plantry.ui.settings.BackupViewModel
 import com.example.plantry.ui.settings.AboutScreen
 import com.example.plantry.ui.settings.SettingsScreen
@@ -167,7 +173,8 @@ object IngredientListRoute
 data class NewIngredientRoute(val recipeLineName: String? = null)
 
 @Serializable
-data class IngredientDetailRoute(val ingredientId: Long)
+/** [forPrice]: opened from "Preise fehlen", see [IngredientDetailViewModel]. */
+data class IngredientDetailRoute(val ingredientId: Long, val forPrice: Boolean = false)
 
 /** A new ingredient; [nutrition] is in [Nutrient] order. It exists only once the user saves it. */
 @Serializable
@@ -281,6 +288,13 @@ fun PlantryNavHost(
     var backupReminderDismissed by rememberSaveable { mutableStateOf(false) }
     val showBackupReminder = backupReminder && !backupReminderDismissed && currentTopLevel != null
     val scope = rememberCoroutineScope()
+    // The banner's "Exportieren" saves at once, from any tab; a successful export hides the banner.
+    val bannerBackup = viewModel(key = "backupReminder") { BackupViewModel(app.backupRepository, app.contentResolver) }
+    val bannerSnackbar = remember { SnackbarHostState() }
+    val bannerExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { uri ->
+        uri?.let(bannerBackup::export)
+    }
+    BackupMessages(bannerBackup, bannerSnackbar)
 
     // A notification's recipe, on top of Speiseplan; if it is gone by now, Speiseplan stays.
     LaunchedEffect(openRecipeId) {
@@ -310,6 +324,7 @@ fun PlantryNavHost(
     Scaffold(
         // Each screen handles its own insets; this Scaffold only adds the bottom bar.
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(bannerSnackbar) },
         bottomBar = {
             if (selectedTab != null) {
                 NavigationBar {
@@ -343,13 +358,7 @@ fun PlantryNavHost(
         Column(Modifier.padding(padding).consumeWindowInsets(padding)) {
             if (showBackupReminder) {
                 BackupReminderBanner(
-                    onExport = {
-                        navController.navigate(SettingsRoute) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onExport = { bannerExport.launch(bannerBackup.nextFileName()) },
                     onDismiss = { backupReminderDismissed = true },
                 )
             }
@@ -501,6 +510,7 @@ fun PlantryNavHost(
                         viewModel = viewModel { ShoppingListViewModel(app.shoppingList) },
                         onBack = { navController.popBackStack() },
                         onRecipeClick = { navController.navigate(RecipeDetailRoute(it)) },
+                        onMissingPrice = { navController.navigate(IngredientDetailRoute(it, forPrice = true)) },
                     )
                 }
                 composable<RecipeListRoute> { entry ->
@@ -628,9 +638,13 @@ fun PlantryNavHost(
                     )
                 }
                 composable<IngredientDetailRoute> { entry ->
-                    val ingredientId = entry.toRoute<IngredientDetailRoute>().ingredientId
+                    val route = entry.toRoute<IngredientDetailRoute>()
                     IngredientDetailScreen(
-                        viewModel = viewModel { IngredientDetailViewModel(ingredientId, ingredientRepository, app.productLookup, app.loadUsdaCatalog) },
+                        viewModel = viewModel {
+                            IngredientDetailViewModel(
+                                route.ingredientId, ingredientRepository, app.productLookup, app.loadUsdaCatalog, forPrice = route.forPrice,
+                            )
+                        },
                         onBack = { navController.popBackStack() },
                         leaveRequested = leaveRequested,
                         onLeaveCancelled = stopReturning,

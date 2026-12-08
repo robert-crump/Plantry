@@ -48,7 +48,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -146,6 +153,8 @@ data class IngredientDetailUiState(
     val usdaQuery: String? = null,
     /** The picked USDA entry while the dialog asking to overwrite the values is open. */
     val usdaCompare: UsdaFood? = null,
+    /** Set until the price row has blinked once, when opened from "Preise fehlen". */
+    val highlightPrice: Boolean = false,
 ) {
     /** The form for the stored [ingredient], [units] and [components]; null until loaded. */
     val storedForm: IngredientForm?
@@ -174,6 +183,11 @@ class IngredientDetailViewModel(
     private val loadCatalog: suspend () -> UsdaCatalog,
     /** Set for an ingredient that doesn't exist yet; [ingredientId] is then unused. */
     private val seed: NewIngredientSeed? = null,
+    /**
+     * Opened from "Preise fehlen": starts in edit mode with the price row blinking, and saving or
+     * cancelling leaves the screen instead of returning to view mode.
+     */
+    private val forPrice: Boolean = false,
 ) : ViewModel() {
 
     private var lookupJob: Job? = null
@@ -205,7 +219,9 @@ class IngredientDetailViewModel(
                     isNew = true,
                 )
             }
-        } else viewModelScope.launch { showStored() }
+        } else viewModelScope.launch {
+            showStored { if (forPrice) copy(editing = true, highlightPrice = true) else this }
+        }
     }
 
     /** Loads the stored ingredient with its units and components, resets the form to them, then applies [then]. */
@@ -228,6 +244,10 @@ class IngredientDetailViewModel(
 
     fun onFormChange(transform: IngredientForm.() -> IngredientForm) {
         _state.update { it.copy(form = it.form.transform()) }
+    }
+
+    fun priceHighlighted() {
+        _state.update { it.copy(highlightPrice = false) }
     }
 
     fun startEdit() {
@@ -256,7 +276,7 @@ class IngredientDetailViewModel(
 
     /** Drops the edits and returns to view mode, or leaves the screen for a new ingredient or after [leave]. */
     fun discard() {
-        if (_state.value.isNew || _state.value.leaving) {
+        if (_state.value.isNew || _state.value.leaving || forPrice) {
             _state.update { it.copy(closed = true) }
             return
         }
@@ -291,7 +311,7 @@ class IngredientDetailViewModel(
                 _state.update { it.copy(unitInUse = usedIn) }
                 return@launch
             }
-            showStored { copy(editing = false, showErrors = false) }
+            showStored { copy(editing = false, showErrors = false, closed = forPrice) }
         }
     }
 
@@ -603,6 +623,8 @@ fun IngredientDetailScreen(
                 storedPrice = ingredient.price,
                 onPrice = { onChange { copy(pricePerKg = it) } },
                 editable = editing,
+                highlightPrice = state.highlightPrice,
+                onPriceHighlighted = viewModel::priceHighlighted,
             )
 
             SectionTitle(R.string.ingredient_section_units)
@@ -733,6 +755,9 @@ private fun PropertiesGroup(
     /** Null removes the price. */
     onPrice: (Double?) -> Unit,
     editable: Boolean,
+    /** Scrolls the price row into view and lets it blink; [onPriceHighlighted] once it has. */
+    highlightPrice: Boolean = false,
+    onPriceHighlighted: () -> Unit = {},
 ) {
     var dialog by rememberSaveable { mutableStateOf<PropertyDialog?>(null) }
     val containedIn = catalog.mixesContaining(ingredientId)
@@ -792,12 +817,14 @@ private fun PropertiesGroup(
             }
         }
         add {
-            SettingsRow(
-                icon = null,
-                title = stringResource(R.string.ingredient_price),
-                summary = priceSummary(form.pricePerKg, storedPrice),
-                onClick = if (editable) ({ dialog = PropertyDialog.PRICE }) else null,
-            )
+            BlinkingRow(blink = highlightPrice, onBlinkDone = onPriceHighlighted) {
+                SettingsRow(
+                    icon = null,
+                    title = stringResource(R.string.ingredient_price),
+                    summary = priceSummary(form.pricePerKg, storedPrice),
+                    onClick = if (editable) ({ dialog = PropertyDialog.PRICE }) else null,
+                )
+            }
         }
     }
     SettingsGroup(*rows.toTypedArray(), horizontalPadding = 0.dp)
@@ -835,6 +862,32 @@ private fun PropertiesGroup(
         null -> Unit
     }
 }
+
+/** [content]; when [blink] is set, scrolled into view and flashing [BLINKS] times in the accent color. */
+@Composable
+private fun BlinkingRow(blink: Boolean, onBlinkDone: () -> Unit, content: @Composable () -> Unit) {
+    val requester = remember { BringIntoViewRequester() }
+    val flash = remember { Animatable(0f) }
+    LaunchedEffect(blink) {
+        if (!blink) return@LaunchedEffect
+        // After the first layout, so there is a position to scroll to.
+        withFrameNanos {}
+        requester.bringIntoView()
+        repeat(BLINKS) {
+            flash.animateTo(1f, tween(BLINK_HALF_MILLIS))
+            flash.animateTo(0f, tween(BLINK_HALF_MILLIS))
+        }
+        // Only now: clearing [blink] earlier would cancel this effect.
+        onBlinkDone()
+    }
+    val color = MaterialTheme.colorScheme.primaryContainer
+    Box(Modifier.bringIntoViewRequester(requester).drawBehind { drawRect(color.copy(alpha = flash.value)) }) {
+        content()
+    }
+}
+
+private const val BLINKS = 3
+private const val BLINK_HALF_MILLIS = 250
 
 /**
  * "3,98 €/kg · Stand 03/2026", marked when outdated; without the date while [pricePerKg] differs
