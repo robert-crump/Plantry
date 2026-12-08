@@ -54,7 +54,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -64,12 +63,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -879,12 +880,16 @@ private fun priceSummary(pricePerKg: Double?, stored: Price?): String {
 }
 
 /**
- * The price per kg, its field focused with the keyboard open; OK stays disabled while invalid, and
+ * The price per kg, its field focused with the keyboard open and the cursor after the current price; OK stays disabled while invalid, and
  * "Preis entfernen" is there while it has one.
  */
 @Composable
 private fun PriceDialog(pricePerKg: Double?, onConfirm: (Double?) -> Unit, onDismiss: () -> Unit) {
-    var form by rememberSaveable(stateSaver = PriceFormSaver) { mutableStateOf(PriceForm.from(pricePerKg)) }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        val text = PriceForm.from(pricePerKg).perKg
+        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    }
+    val form = PriceForm(field.text)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     AlertDialog(
@@ -898,8 +903,8 @@ private fun PriceDialog(pricePerKg: Double?, onConfirm: (Double?) -> Unit, onDis
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FormField(
-                    value = form.perKg,
-                    onValueChange = { form = PriceForm(it) },
+                    value = field,
+                    onValueChange = { field = it },
                     label = R.string.ingredient_price_field,
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     error = if (form.perKg.isNotBlank() && !form.isValid) R.string.error_non_negative_decimal else null,
@@ -921,8 +926,6 @@ private fun PriceDialog(pricePerKg: Double?, onConfirm: (Double?) -> Unit, onDis
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
-
-private val PriceFormSaver = Saver<PriceForm, String>(save = { it.perKg }, restore = ::PriceForm)
 
 /**
  * One row per unit with its weight; when [editable], tapping a row edits it, its bin removes it,
@@ -1240,6 +1243,34 @@ private fun Field(
 private fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
+    @StringRes label: Int,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    @StringRes error: Int? = null,
+    numeric: Boolean = true,
+    /** Next moves to the following field, Done closes the keyboard. */
+    imeAction: ImeAction = ImeAction.Default,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(label)) },
+        isError = error != null,
+        supportingText = error?.let { { Text(stringResource(it)) } },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text,
+            capitalization = if (numeric) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            imeAction = imeAction,
+        ),
+        modifier = modifier,
+    )
+}
+
+/** As above, with the cursor and selection in [value]. */
+@Composable
+private fun FormField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
     @StringRes label: Int,
     modifier: Modifier = Modifier.fillMaxWidth(),
     @StringRes error: Int? = null,
