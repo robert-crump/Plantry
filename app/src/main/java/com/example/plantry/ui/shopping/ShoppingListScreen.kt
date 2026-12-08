@@ -10,16 +10,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +51,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +65,7 @@ import com.example.plantry.data.ShoppingItem
 import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.ShoppingListContent
 import com.example.plantry.data.ShoppingListRecipe
+import com.example.plantry.data.ShoppingRecipe
 import com.example.plantry.ui.ingredient.label
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -75,12 +81,17 @@ class ShoppingListViewModel(private val shoppingList: ShoppingList) : ViewModel(
         viewModelScope.launch { shoppingList.setTicked(item, ticked) }
     }
 
-    fun remove(recipeId: Long) {
-        viewModelScope.launch { shoppingList.remove(listOf(recipeId)) }
+    /** Takes the recipe off; [onRemoved] gets what to put back for undo. */
+    fun remove(recipeId: Long, onRemoved: (ShoppingRecipe) -> Unit) {
+        viewModelScope.launch { shoppingList.remove(recipeId)?.let(onRemoved) }
     }
 
-    fun add(recipeId: Long) {
-        viewModelScope.launch { shoppingList.add(listOf(recipeId)) }
+    fun putBack(recipe: ShoppingRecipe) {
+        viewModelScope.launch { shoppingList.putBack(recipe) }
+    }
+
+    fun setServings(recipeId: Long, servings: Int) {
+        viewModelScope.launch { shoppingList.setServings(recipeId, servings) }
     }
 
     /** "Einkaufsliste leeren"; [onDone] gets what to put back for undo. */
@@ -94,8 +105,8 @@ class ShoppingListViewModel(private val shoppingList: ShoppingList) : ViewModel(
 }
 
 /**
- * The Einkaufsliste: on top, collapsed, the recipes it is for (a title opens the recipe, ✕ takes it
- * off); below, their ingredients by store section. Tapping an item ticks it off, crossed out and in
+ * The Einkaufsliste: on top, collapsed, the recipes it is for (✕ takes one off, its title opens it,
+ * − and + change the servings its ingredients are counted for); below, their ingredients by store section. Tapping an item ticks it off, crossed out and in
  * place. "Einkaufsliste leeren" in the overflow menu empties it at once, with undo. At the bottom,
  * "Preise fehlen" lists the items without a price; tapping one opens [onMissingPrice].
  */
@@ -170,9 +181,11 @@ fun ShoppingListScreen(
                         recipe,
                         onClick = { onRecipeClick(recipe.recipeId) },
                         onRemove = {
-                            viewModel.remove(recipe.recipeId)
-                            showUndo(resources.getString(R.string.shopping_recipe_removed, recipe.title)) { viewModel.add(recipe.recipeId) }
+                            viewModel.remove(recipe.recipeId) { removed ->
+                                showUndo(resources.getString(R.string.shopping_recipe_removed, recipe.title)) { viewModel.putBack(removed) }
+                            }
                         },
+                        onServingsChange = { viewModel.setServings(recipe.recipeId, it) },
                     )
                 }
             }
@@ -250,15 +263,34 @@ private fun RecipesHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
     }
 }
 
+/** ✕, the title (up to two lines; tapping opens the recipe) and, fixed on the right, − servings +. */
 @Composable
-private fun RecipeRow(recipe: ShoppingListRecipe, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun RecipeRow(recipe: ShoppingListRecipe, onClick: () -> Unit, onRemove: () -> Unit, onServingsChange: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(recipe.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         IconButton(onClick = onRemove) {
             Icon(Icons.Filled.Close, stringResource(R.string.shopping_remove_recipe, recipe.title))
+        }
+        Text(
+            recipe.title,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+        )
+        IconButton(onClick = { onServingsChange(recipe.servings - 1) }, enabled = recipe.canRemoveServing) {
+            Icon(Icons.Filled.Remove, stringResource(R.string.shopping_fewer_servings, recipe.title))
+        }
+        val servingsDescription = pluralStringResource(R.plurals.shopping_servings, recipe.servings, recipe.servings)
+        Text(
+            recipe.servings.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 24.dp).semantics { contentDescription = servingsDescription },
+        )
+        IconButton(onClick = { onServingsChange(recipe.servings + 1) }, enabled = recipe.canAddServing) {
+            Icon(Icons.Filled.Add, stringResource(R.string.shopping_more_servings, recipe.title))
         }
     }
 }

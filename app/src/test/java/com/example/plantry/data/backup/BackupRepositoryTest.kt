@@ -87,7 +87,7 @@ class BackupRepositoryTest {
         assertTrue(json.replace(Regex("\\s+"), "").contains("\"photos\":[\"AQID/w==\",\"BA==\"]"))
         assertTrue(json.contains("\"photos\": []"))
         assertFalse(json.contains("\"photo\":"))
-        assertTrue(json.contains("\"formatVersion\": 9"))
+        assertTrue(json.contains("\"formatVersion\": 10"))
         assertTrue(json.contains("\"dish\": \"MAIN\""))
         assertFalse(json.contains("\"reviewed\""))
         assertFalse(json.contains("\"origin\""))
@@ -105,8 +105,20 @@ class BackupRepositoryTest {
 
         val snapshot = broken.toSnapshot()
 
-        assertEquals(listOf(ShoppingRecipe(2), ShoppingRecipe(8)), snapshot.shoppingRecipes)
+        assertEquals(listOf(ShoppingRecipe(2), ShoppingRecipe(8, servings = 4)), snapshot.shoppingRecipes)
         assertEquals(listOf(ShoppingTick(3, "PIECE=1.5")), snapshot.shoppingTicks)
+    }
+
+    @Test
+    fun read_fileWithoutShoppingServings_countsTheRecipesAsWritten() = runTest {
+        val json = source.export()
+            .replace(Regex(""",\s*"shoppingServings": \{[^}]*\}"""), "")
+            .replace("\"formatVersion\": 10", "\"formatVersion\": 9")
+
+        val snapshot = BackupFile.decode(json).toSnapshot()
+
+        assertFalse(json.contains("shoppingServings"))
+        assertEquals(listOf(ShoppingRecipe(2), ShoppingRecipe(8)), snapshot.shoppingRecipes)
     }
 
     @Test
@@ -114,7 +126,8 @@ class BackupRepositoryTest {
         val json = source.export()
             .replace(Regex(""",\s*"shoppingRecipes": \[[^\]]*\]"""), "")
             .replace(Regex(""",\s*"shoppingTicks": \[[^\]]*\]"""), "")
-            .replace("\"formatVersion\": 9", "\"formatVersion\": 8")
+            .replace(Regex(""",\s*"shoppingServings": \{[^}]*\}"""), "")
+            .replace("\"formatVersion\": 10", "\"formatVersion\": 8")
 
         val snapshot = BackupFile.decode(json).toSnapshot()
 
@@ -154,7 +167,7 @@ class BackupRepositoryTest {
 
     @Test
     fun read_rejectsNewerFormatVersion() = runTest {
-        val newer = source.export().replace("\"formatVersion\": 9,", "\"formatVersion\": 10,")
+        val newer = source.export().replace("\"formatVersion\": 10,", "\"formatVersion\": 11,")
 
         val error = readError(newer)
 
@@ -547,7 +560,7 @@ class BackupRepositoryTest {
                 CookLogPlant(cookLogId = 3, ingredientId = null, name = "Paprika", plantPoints = 1.0),
                 CookLogPlant(cookLogId = 3, ingredientId = 14, name = "Himbeeren", plantPoints = 1.0),
             ),
-            shoppingRecipes = listOf(ShoppingRecipe(2), ShoppingRecipe(8)),
+            shoppingRecipes = listOf(ShoppingRecipe(2), ShoppingRecipe(8, servings = 4)),
             shoppingTicks = listOf(ShoppingTick(3, "PIECE=1.5")),
         )
     }

@@ -20,7 +20,7 @@ import com.example.plantry.data.backup.BackupDao
         IngredientAlias::class, PlannedRecipe::class, MixComponent::class, CookLogPlant::class, ProposalEvent::class,
         ShoppingRecipe::class, ShoppingTick::class,
     ],
-    version = 8,
+    version = 9,
     autoMigrations = [
         // Adds the mix components ("Enthält").
         AutoMigration(from = 1, to = 2),
@@ -36,6 +36,8 @@ import com.example.plantry.data.backup.BackupDao
         AutoMigration(from = 6, to = 7),
         // Adds the Einkaufsliste, empty.
         AutoMigration(from = 7, to = 8),
+        // Adds the Einkaufsliste's servings; listed recipes stay counted as written.
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(Converters::class)

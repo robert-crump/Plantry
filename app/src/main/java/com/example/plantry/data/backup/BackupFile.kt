@@ -56,6 +56,8 @@ data class BackupFile(
     /** The Einkaufsliste: its recipes' ids and its ticks. */
     val shoppingRecipes: List<Long> = emptyList(),
     val shoppingTicks: List<BackupShoppingTick> = emptyList(),
+    /** The servings of the Einkaufsliste's recipes that aren't counted as written, by recipe id. */
+    val shoppingServings: Map<Long, Int> = emptyMap(),
 ) {
     companion object {
         /**
@@ -70,9 +72,10 @@ data class BackupFile(
          * 7 adds the notes ([BackupRecipe.notes]); an earlier file's recipes have none.
          * 8 adds the Rezept-Highlights thresholds ([BackupSettings.thresholds]); an earlier file's
          * are the defaults. 9 adds the Einkaufsliste ([shoppingRecipes], [shoppingTicks]); an
-         * earlier file's is empty.
+         * earlier file's is empty. 10 adds the Einkaufsliste's servings ([shoppingServings]); an
+         * earlier file's recipes are counted as written.
          */
-        const val FORMAT_VERSION = 9
+        const val FORMAT_VERSION = 10
 
         /** The oldest format since the restart; still read. */
         private const val FIRST_FORMAT_VERSION = 1
@@ -293,6 +296,7 @@ fun BackupSnapshot.toFile(photos: Photos, settings: BackupSettings): BackupFile 
         aliases = aliases.map { BackupAlias(it.wording, it.ingredientId) },
         planned = planned.map { BackupPlanned(it.recipeId, it.plannedOn.toString()) },
         shoppingRecipes = shoppingRecipes.map { it.recipeId },
+        shoppingServings = shoppingRecipes.mapNotNull { recipe -> recipe.servings?.let { recipe.recipeId to it } }.toMap(),
         shoppingTicks = shoppingTicks.map { BackupShoppingTick(it.ingredientId, it.amounts) },
     )
 }
@@ -342,7 +346,8 @@ fun BackupFile.toSnapshot(): BackupSnapshot = try {
             plants.map { it.copy(cookLogId = log.id) }
         },
         // The list is a convenience: entries pointing nowhere are dropped rather than failing the restore.
-        shoppingRecipes = shoppingRecipes.distinct().filter(ingredientIdsByRecipe::containsKey).map(::ShoppingRecipe),
+        shoppingRecipes = shoppingRecipes.distinct().filter(ingredientIdsByRecipe::containsKey)
+            .map { ShoppingRecipe(it, shoppingServings[it]?.takeIf { servings -> servings > 0 }) },
         shoppingTicks = shoppingTicks.distinctBy { it.ingredientId }.filter { it.ingredientId in ingredientsById }
             .map { ShoppingTick(it.ingredientId, it.amounts) },
     )

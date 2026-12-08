@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -145,6 +146,22 @@ class MigrationTest {
                 assertEquals(0, it.getInt(0))
             }
             db.execSQL("INSERT INTO shopping_recipes (recipeId) VALUES (1)")
+        }
+    }
+
+    @Test
+    fun migrate8To9_keepsListedRecipesCountedAsWritten() {
+        helper.createDatabase(DB_NAME, 8).use { db ->
+            db.execSQL("INSERT INTO recipes (id, title, source, servings) VALUES (1, 'Curry', 'Kochbuch', 2)")
+            db.execSQL("INSERT INTO shopping_recipes (recipeId) VALUES (1)")
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 9, true).use { db ->
+            db.query("SELECT recipeId, servings FROM shopping_recipes").use {
+                it.moveToFirst()
+                assertEquals(1L, it.getLong(0))
+                assertTrue(it.isNull(1))
+            }
         }
     }
 

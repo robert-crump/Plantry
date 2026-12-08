@@ -708,6 +708,12 @@
     </plurals>
     <string name="shopping_remove_recipe">%1$s von der Einkaufsliste nehmen</string>
     <string name="shopping_recipe_removed">%1$s von der Einkaufsliste genommen</string>
+    <string name="shopping_more_servings">Mehr Portionen von %1$s</string>
+    <string name="shopping_fewer_servings">Weniger Portionen von %1$s</string>
+    <plurals name="shopping_servings">
+        <item quantity="one">%d Portion</item>
+        <item quantity="other">%d Portionen</item>
+    </plurals>
     <string name="shopping_missing_prices">Preise fehlen</string>
     <string name="shopping_add">Auf die Einkaufsliste</string>
     <string name="shopping_remove">Von der Einkaufsliste nehmen</string>

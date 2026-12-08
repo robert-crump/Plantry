@@ -48,7 +48,7 @@ class ShoppingListContentTest {
     fun of_leavesOutRecipesNotOnTheList() {
         val content = ShoppingListContent.of(listOf(12L), recipes, lines, ingredients, emptyList())
 
-        assertEquals(listOf(ShoppingListRecipe(12, "Chili")), content.recipes)
+        assertEquals(listOf(ShoppingListRecipe(12, "Chili", servings = 2)), content.recipes)
         assertEquals(listOf("Feta"), content.sections.flatMap { it.items }.map { it.name })
     }
 
@@ -62,6 +62,27 @@ class ShoppingListContentTest {
         )
         assertEquals(listOf("Äpfel", "Knoblauch", "Zwiebel"), content.sections.first().items.map { it.name })
         assertEquals(listOf("Chili", "Curry", "Dal"), content.recipes.map { it.title })
+    }
+
+    @Test
+    fun of_scalesARecipeToItsServingsOnTheList() {
+        val content = ShoppingListContent.of(listOf(10L, 11L), recipes, lines, ingredients, emptyList(), servings = mapOf(10L to 4, 11L to 3))
+
+        val items = content.sections.flatMap { it.items }.associateBy { it.name }
+        // Curry doubled (2 → 4), Dal × 1.5 (2 → 3).
+        assertEquals("5½ Zehen + 15 g", items.getValue("Knoblauch").amountText)
+        assertEquals("5 Stück", items.getValue("Zwiebel").amountText)
+        assertEquals("300 g", items.getValue("Reis").amountText)
+        assertEquals("¾ Stück", items.getValue("Äpfel").amountText)
+        assertEquals(listOf(4, 3), content.recipes.map { it.servings })
+    }
+
+    @Test
+    fun of_recipeWithoutServingsOnTheList_countsItsOwn() {
+        val content = ShoppingListContent.of(listOf(10L), recipes, lines, ingredients, emptyList())
+
+        assertEquals(2, content.recipes.single().servings)
+        assertEquals("150 g", content.sections.flatMap { it.items }.single { it.name == "Reis" }.amountText)
     }
 
     @Test

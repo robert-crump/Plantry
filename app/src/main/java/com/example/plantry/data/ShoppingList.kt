@@ -16,14 +16,17 @@ import java.math.RoundingMode
 import java.text.Collator
 import java.util.Locale
 
-/** A recipe on the Einkaufsliste; each recipe is on it at most once, as written. Deleting the recipe removes it. */
+/**
+ * A recipe on the Einkaufsliste; each recipe is on it at most once. Its ingredients are scaled to
+ * [servings], or taken as written while that is null. Deleting the recipe removes it.
+ */
 @Entity(
     tableName = "shopping_recipes",
     foreignKeys = [
         ForeignKey(entity = Recipe::class, parentColumns = ["id"], childColumns = ["recipeId"], onDelete = ForeignKey.CASCADE),
     ],
 )
-data class ShoppingRecipe(@PrimaryKey val recipeId: Long)
+data class ShoppingRecipe(@PrimaryKey val recipeId: Long, val servings: Int? = null)
 
 /**
  * A ticked item of the Einkaufsliste: the ingredient with the [amounts] it was ticked for (see
@@ -58,6 +61,9 @@ interface ShoppingDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRecipes(recipes: List<ShoppingRecipe>)
+
+    @Query("UPDATE shopping_recipes SET servings = :servings WHERE recipeId = :recipeId")
+    suspend fun setServings(recipeId: Long, servings: Int?)
 
     @Query("DELETE FROM shopping_recipes WHERE recipeId IN (:ids)")
     suspend fun deleteRecipes(ids: Collection<Long>)
@@ -108,8 +114,16 @@ data class ShoppingItem(
 /** A store section with its items, alphabetical. */
 data class ShoppingSection(val section: StoreSection, val items: List<ShoppingItem>)
 
-/** A recipe on the list. */
-data class ShoppingListRecipe(val recipeId: Long, val title: String)
+/** A recipe on the list, with the servings its ingredients are counted for. */
+data class ShoppingListRecipe(val recipeId: Long, val title: String, val servings: Int) {
+    val canAddServing: Boolean get() = servings < MAX_SERVINGS
+    val canRemoveServing: Boolean get() = servings > MIN_SERVINGS
+
+    companion object {
+        const val MIN_SERVINGS = 1
+        const val MAX_SERVINGS = 99
+    }
+}
 
 /** The Einkaufsliste as shown: its recipes by title, and their ingredients by store section. */
 data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sections: List<ShoppingSection>) {
@@ -127,7 +141,8 @@ data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sectio
         /**
          * The [listed] recipes' lines summed per ingredient and unit, in [StoreSection] order and
          * alphabetical within a section; an item is ticked if [ticks] has it with its current amounts.
-         * Recipes or ingredients that are missing are skipped.
+         * A recipe in [servings] has its lines scaled from its own servings to those. Recipes or
+         * ingredients that are missing are skipped.
          */
         fun of(
             listed: Collection<Long>,
@@ -135,14 +150,20 @@ data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sectio
             lines: List<RecipeLine>,
             ingredients: Map<Long, Ingredient>,
             ticks: List<ShoppingTick>,
+            servings: Map<Long, Int> = emptyMap(),
             locale: Locale = Locale.GERMAN,
         ): ShoppingListContent {
             val collator = Collator.getInstance(locale)
             val ids = listed.toSet()
-            val shownRecipes = recipes.filter { it.id in ids }
-                .map { ShoppingListRecipe(it.id, it.title) }
+            val listedRecipes = recipes.filter { it.id in ids }
+            val shownRecipes = listedRecipes
+                .map { ShoppingListRecipe(it.id, it.title, servings[it.id] ?: it.servings) }
                 .sortedWith(compareBy(collator) { it.title })
             val recipeIds = shownRecipes.mapTo(mutableSetOf()) { it.recipeId }
+            val factors = listedRecipes.associate { recipe ->
+                val target = servings[recipe.id]
+                recipe.id to if (target == null || recipe.servings <= 0) 1.0 else target.toDouble() / recipe.servings
+            }
             val tickedAmounts = ticks.associate { it.ingredientId to it.amounts }
             val items = lines.filter { it.recipeId in recipeIds }
                 .groupBy { it.ingredientId }
@@ -150,7 +171,7 @@ data class ShoppingListContent(val recipes: List<ShoppingListRecipe>, val sectio
                     val ingredient = ingredients[ingredientId] ?: return@mapNotNull null
                     val amounts = ingredientLines.filter { it.amount > 0 }
                         .groupBy { it.unit }
-                        .map { (unit, unitLines) -> ShoppingAmount(unitLines.sumOf { it.amount }, unit) }
+                        .map { (unit, unitLines) -> ShoppingAmount(unitLines.sumOf { it.amount * factors.getValue(it.recipeId) }, unit) }
                         .sortedBy { unitOrder(it.unit) }
                     val key = ShoppingItem.amountsKey(amounts)
                     ShoppingItem(
@@ -191,7 +212,10 @@ class ShoppingList(
         recipeRepository.observeAllLines(),
         ingredientRepository.observeBook(),
     ) { listed, ticks, recipes, lines, book ->
-        ShoppingListContent.of(listed.map { it.recipeId }, recipes, lines, book.byId, ticks)
+        ShoppingListContent.of(
+            listed.map { it.recipeId }, recipes, lines, book.byId, ticks,
+            servings = listed.mapNotNull { listedRecipe -> listedRecipe.servings?.let { listedRecipe.recipeId to it } }.toMap(),
+        )
     }
 
     /** Whether the recipe is on the list. */
@@ -206,6 +230,18 @@ class ShoppingList(
     }
 
     suspend fun remove(recipeIds: Collection<Long>) = dao.deleteRecipes(recipeIds)
+
+    /** Takes the recipe off; returns how it was on the list, for [putBack] as undo, or null if it wasn't. */
+    suspend fun remove(recipeId: Long): ShoppingRecipe? = transaction {
+        dao.getRecipes().find { it.recipeId == recipeId }?.also { dao.deleteRecipes(listOf(recipeId)) }
+    }
+
+    /** Undoes [remove] with the servings it had. */
+    suspend fun putBack(recipe: ShoppingRecipe) = dao.insertRecipes(listOf(recipe))
+
+    /** Counts the recipe's ingredients for [servings], within [ShoppingListRecipe.MIN_SERVINGS] and [ShoppingListRecipe.MAX_SERVINGS]. */
+    suspend fun setServings(recipeId: Long, servings: Int) =
+        dao.setServings(recipeId, servings.coerceIn(ShoppingListRecipe.MIN_SERVINGS, ShoppingListRecipe.MAX_SERVINGS))
 
     /** Ticks the item off for its current amounts, or unticks it. */
     suspend fun setTicked(item: ShoppingItem, ticked: Boolean) {
