@@ -58,6 +58,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -876,10 +878,15 @@ private fun priceSummary(pricePerKg: Double?, stored: Price?): String {
     )
 }
 
-/** The price per kg; OK stays disabled while invalid, and "Preis entfernen" is there while it has one. */
+/**
+ * The price per kg, its field focused with the keyboard open; OK stays disabled while invalid, and
+ * "Preis entfernen" is there while it has one.
+ */
 @Composable
 private fun PriceDialog(pricePerKg: Double?, onConfirm: (Double?) -> Unit, onDismiss: () -> Unit) {
     var form by rememberSaveable(stateSaver = PriceFormSaver) { mutableStateOf(PriceForm.from(pricePerKg)) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ingredient_price)) },
@@ -894,6 +901,7 @@ private fun PriceDialog(pricePerKg: Double?, onConfirm: (Double?) -> Unit, onDis
                     value = form.perKg,
                     onValueChange = { form = PriceForm(it) },
                     label = R.string.ingredient_price_field,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                     error = if (form.perKg.isNotBlank() && !form.isValid) R.string.error_non_negative_decimal else null,
                     imeAction = ImeAction.Done,
                 )
