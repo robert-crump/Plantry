@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Share
@@ -87,6 +88,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -284,6 +286,7 @@ fun RecipeDetailScreen(
     val scope = rememberCoroutineScope()
     val unreadable = stringResource(R.string.photo_unreadable)
     val addedMessage = stringResource(R.string.shopping_added_one)
+    val listedState = stringResource(R.string.shopping_added_one)
     val removedMessage = stringResource(R.string.shopping_removed)
     val undoLabel = stringResource(R.string.action_undo)
 
@@ -440,13 +443,14 @@ fun RecipeDetailScreen(
                                 textAlign = TextAlign.Center,
                             )
                         }
+                        // On the list the cart turns into a check mark; the label stays short enough for one line.
                         FilledTonalButton(onClick = ::toggleListed, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.ShoppingCart, contentDescription = null, Modifier.size(18.dp))
+                            Icon(if (listed) Icons.Filled.Check else Icons.Filled.ShoppingCart, contentDescription = null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                stringResource(if (listed) R.string.shopping_listed_button else R.string.shopping_add),
-                                maxLines = 2,
-                                textAlign = TextAlign.Center,
+                                stringResource(R.string.shopping_button),
+                                maxLines = 1,
+                                modifier = Modifier.semantics { if (listed) stateDescription = listedState },
                             )
                         }
                     }
@@ -685,7 +689,6 @@ private fun ValueTile(
                 Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp))
                 Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false)
             }
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

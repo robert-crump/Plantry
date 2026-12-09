@@ -243,7 +243,6 @@
     <string name="highlight_plant_point_power">Pflanzenpunkte-Power</string>
     <string name="plan_action">Planen</string>
     <string name="plan_action_planned">Geplant: %1$s</string>
-    <string name="shopping_listed_button">Auf der Einkaufsliste ✓</string>
     <plurals name="recipe_servings_count">
         <item quantity="one">%1$d Portion</item>
         <item quantity="other">%1$d Portionen</item>
@@ -723,6 +722,7 @@
         <item quantity="other">%d Portionen</item>
     </plurals>
     <string name="shopping_missing_prices">Preise fehlen</string>
+    <string name="shopping_button">Einkaufsliste</string>
     <string name="shopping_add">Auf die Einkaufsliste</string>
     <string name="shopping_remove">Von der Einkaufsliste nehmen</string>
     <plurals name="shopping_added">
