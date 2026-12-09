@@ -421,12 +421,7 @@ fun RecipeDetailScreen(
                     )
                     // Without lines its zeros would say nothing.
                     if (detail.lines.isNotEmpty()) ValueTiles(detail.stats, detail.highlights)
-                    InfoLine(
-                        totalMinutes = current.totalTimeMinutes,
-                        band = detail.priceBand,
-                        servings = current.servings,
-                        onPriceClick = { showPrice = true },
-                    )
+                    InfoLine(current.totalTimeMinutes)
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -673,7 +668,7 @@ private fun ValueTile(
     // No background, so it does not read as a button; only a reached highlight is set apart, in green.
     Row(
         modifier.clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp), tint = content)
@@ -681,39 +676,16 @@ private fun ValueTile(
     }
 }
 
-/** "45 Min. · €€ · 4 Portionen"; each part is left out where unknown, the price band opens the price sheet. */
+/** "45 Min."; left out where unknown. Price band and servings are in the ingredients section. */
 @Composable
-private fun InfoLine(totalMinutes: Int?, band: PriceBand?, servings: Int, onPriceClick: () -> Unit) {
-    val parts = buildList<@Composable () -> Unit> {
-        if (totalMinutes != null) add { Text(stringResource(R.string.recipe_minutes, totalMinutes), style = MaterialTheme.typography.bodyMedium) }
-        if (band != null) {
-            add {
-                val spoken = stringResource(R.string.recipe_price_band, band.symbol)
-                Text(
-                    band.symbol,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable(onClickLabel = stringResource(R.string.recipe_price_open), onClick = onPriceClick)
-                        .wrapContentHeight(Alignment.CenterVertically)
-                        .semantics { contentDescription = spoken },
-                )
-            }
-        }
-        add { Text(pluralStringResource(R.plurals.recipe_servings_count, servings, servings), style = MaterialTheme.typography.bodyMedium) }
-    }
-    Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-            parts.forEachIndexed { index, part ->
-                if (index > 0) Text("·", style = MaterialTheme.typography.bodyMedium)
-                part()
-            }
-        }
-    }
+private fun InfoLine(totalMinutes: Int?) {
+    if (totalMinutes == null) return
+    Text(
+        stringResource(R.string.recipe_minutes, totalMinutes),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+    )
 }
 
 /** A section's heading, titleMedium over a thin divider. */
