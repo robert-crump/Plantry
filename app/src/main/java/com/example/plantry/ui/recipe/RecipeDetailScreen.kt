@@ -421,7 +421,6 @@ fun RecipeDetailScreen(
                     )
                     // Without lines its zeros would say nothing.
                     if (detail.lines.isNotEmpty()) ValueTiles(detail.stats, detail.highlights)
-                    InfoLine(current.totalTimeMinutes)
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -674,18 +673,6 @@ private fun ValueTile(
         Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp), tint = content)
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false, color = content)
     }
-}
-
-/** "45 Min."; left out where unknown. Price band and servings are in the ingredients section. */
-@Composable
-private fun InfoLine(totalMinutes: Int?) {
-    if (totalMinutes == null) return
-    Text(
-        stringResource(R.string.recipe_minutes, totalMinutes),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-    )
 }
 
 /** A section's heading, titleMedium over a thin divider. */

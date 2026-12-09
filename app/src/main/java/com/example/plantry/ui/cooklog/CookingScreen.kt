@@ -725,9 +725,9 @@ private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        // BadgedBox puts a dot 6dp out of the icon's corner; the offset moves its center to where the filter
-        // icon's count badge has it (4dp in from the right edge, level with the top of the glyph).
-        BadgedBox(badge = { if (openCount > 0) Badge(Modifier.offset(x = (-4).dp, y = 6.dp).size(12.dp)) }) {
+        // The offset moves BadgedBox's dot so its center sits where the filter icon's count badge has it:
+        // on the glyph's top right corner (measured on the emulator).
+        BadgedBox(badge = { if (openCount > 0) Badge(Modifier.offset(x = 3.dp, y = (-4).dp).size(12.dp)) }) {
             Icon(Icons.Filled.ShoppingCart, contentDescription = null)
         }
     }
