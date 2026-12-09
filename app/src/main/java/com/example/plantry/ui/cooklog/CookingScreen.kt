@@ -725,7 +725,7 @@ private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        BadgedBox(badge = { if (openCount > 0) Badge() }) {
+        BadgedBox(badge = { if (openCount > 0) Badge(Modifier.size(12.dp)) }) {
             Icon(Icons.Filled.ShoppingCart, contentDescription = null)
         }
     }
