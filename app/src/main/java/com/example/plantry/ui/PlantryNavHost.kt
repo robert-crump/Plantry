@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -235,7 +235,7 @@ private enum class TopLevelDestination(
     val icon: ImageVector,
 ) {
     COOKING(CookingRoute, R.string.nav_cooking, Icons.Filled.CalendarMonth),
-    DISCOVER(DiscoverRoute, R.string.nav_discover, Icons.Filled.Explore),
+    DISCOVER(DiscoverRoute, R.string.nav_discover, Icons.Filled.Checklist),
     RECIPES(RecipeListRoute(), R.string.nav_recipes, Icons.AutoMirrored.Filled.MenuBook),
     SETTINGS(SettingsRoute, R.string.nav_settings, Icons.Filled.Settings),
 }

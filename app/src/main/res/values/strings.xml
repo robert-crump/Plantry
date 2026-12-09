@@ -516,19 +516,19 @@
 
     <!-- Navigation -->
     <string name="nav_cooking">Speiseplan</string>
-    <string name="nav_discover">Entdecken</string>
+    <string name="nav_discover">Wochenplan</string>
     <string name="discover_more_plants_title">Mehr Pflanzen diese Woche</string>
     <string name="discover_more_plants_title_next">Mehr Pflanzen nächste Woche</string>
     <string name="discover_more_plants_empty">Für diese Woche bringt kein Hauptgericht neue Pflanzen</string>
     <string name="discover_more_plants_empty_next">Für nächste Woche bringt kein Hauptgericht neue Pflanzen</string>
     <string name="discover_week_next">Nächste Woche</string>
-    <string name="discover_no_main_dishes">Noch keine Hauptgerichte. Lege welche unter Rezepte an, dann zeigt Entdecken hier, welche der Woche neue Pflanzen bringen.</string>
+    <string name="discover_no_main_dishes">Noch keine Hauptgerichte. Lege welche unter Rezepte an, dann zeigt der Wochenplan hier, welche der Woche neue Pflanzen bringen.</string>
     <string name="discover_to_recipes">Zu den Rezepten</string>
     <plurals name="discover_title_ticked">
-        <item quantity="one">Entdecken · %d ausgewählt</item>
-        <item quantity="other">Entdecken · %d ausgewählt</item>
+        <item quantity="one">Wochenplan · %d ausgewählt</item>
+        <item quantity="other">Wochenplan · %d ausgewählt</item>
     </plurals>
-    <string name="discover_info_description">Info zu Entdecken</string>
+    <string name="discover_info_description">Info zum Wochenplan</string>
     <string name="discover_info">Hier stehen die Hauptgerichte, die deiner Woche die meisten neuen Pflanzen bringen. Mitgezählt wird, was in dieser Woche schon gekocht oder geplant ist.</string>
     <string name="discover_info_next">Hier stehen die Hauptgerichte, die deiner Woche die meisten neuen Pflanzen bringen. Mitgezählt wird, was in der nächsten Woche schon gekocht oder geplant ist.</string>
     <string name="schedule_title">Rezepte terminieren</string>

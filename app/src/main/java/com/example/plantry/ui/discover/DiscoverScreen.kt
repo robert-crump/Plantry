@@ -3,10 +3,12 @@ package com.example.plantry.ui.discover
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -200,8 +205,19 @@ fun DiscoverScreen(
             ) { Text(stringResource(R.string.action_next)) }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel.thumbnails, viewModel::toggle, onOpenRecipes) }
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(vertical = 8.dp)) {
+                state?.let { MorePlantsSection(it, viewModel::selectWeek, viewModel.thumbnails, viewModel::toggle, onOpenRecipes) }
+            }
+            // Fades the last visible row out while more follow, so it shows that the list scrolls.
+            if (scroll.canScrollForward) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp).background(
+                        Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface)),
+                    ),
+                )
+            }
         }
     }
     if (showingInfo) {

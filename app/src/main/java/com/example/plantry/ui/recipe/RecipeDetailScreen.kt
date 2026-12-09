@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -79,7 +78,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -641,7 +639,7 @@ private fun plannedButtonDate(date: LocalDate): String {
     return "$weekday., ${date.dayOfMonth}.${date.monthValue}."
 }
 
-/** Pflanzenpunkte, Protein and Ballaststoffe per portion; a tile is filled green when its highlight is reached. */
+/** Pflanzenpunkte, Protein and Ballaststoffe per portion; a value turns green when its highlight is reached. */
 @Composable
 private fun ValueTiles(stats: RecipeStats, highlights: Set<RecipeHighlight>) {
     Row(
@@ -669,27 +667,17 @@ private fun ValueTile(
     modifier: Modifier,
 ) {
     val reached = highlight in highlights
-    val green = highlightGreen
-    val container = if (reached) green else MaterialTheme.colorScheme.surfaceContainerHigh
-    val content = when {
-        !reached -> MaterialTheme.colorScheme.onSurface
-        green.luminance() > 0.5f -> Color.Black
-        else -> Color.White
-    }
+    val content = if (reached) highlightGreen else MaterialTheme.colorScheme.onSurface
     val label = stringResource(name)
     val spoken = if (reached) "$label: $value, ${stringResource(highlight.label)}" else "$label: $value"
-    Surface(
-        modifier.clearAndSetSemantics { contentDescription = spoken },
-        shape = RoundedCornerShape(12.dp),
-        color = container,
-        contentColor = content,
+    // No background, so it does not read as a button; only a reached highlight is set apart, in green.
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp))
-                Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false)
-            }
-        }
+        Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp), tint = content)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false, color = content)
     }
 }
 
