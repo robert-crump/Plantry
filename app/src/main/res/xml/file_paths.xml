@@ -2,4 +2,6 @@
 <paths>
     <!-- Full-size camera captures, compressed right after they are taken. -->
     <cache-path name="camera" path="camera/" />
+    <!-- The recipe card image handed to the share sheet. -->
+    <cache-path name="share" path="share/" />
 </paths>

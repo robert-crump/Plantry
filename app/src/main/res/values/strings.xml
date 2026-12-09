@@ -8,6 +8,9 @@
     <string name="action_save">Speichern</string>
     <string name="action_edit">Bearbeiten</string>
     <string name="action_delete">Löschen</string>
+    <string name="action_share">Teilen</string>
+    <string name="share_time_total">Gesamtzeit %1$s</string>
+    <string name="share_time_active">Arbeitszeit %1$s</string>
     <string name="action_more">Weitere Optionen</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_discard">Verwerfen</string>

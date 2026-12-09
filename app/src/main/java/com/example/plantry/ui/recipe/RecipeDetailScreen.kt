@@ -29,6 +29,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -281,6 +284,30 @@ fun RecipeDetailScreen(
     val removedMessage = stringResource(R.string.shopping_removed)
     val undoLabel = stringResource(R.string.action_undo)
 
+    val context = LocalContext.current
+    val accent = MaterialTheme.colorScheme.primary.toArgb()
+
+    /** Shares the recipe as one image: photo, times, Zutaten and Zubereitung. */
+    fun shareCard() {
+        val detail = state ?: return
+        val recipe = detail.recipe
+        scope.launch {
+            shareRecipeCard(
+                context,
+                RecipeCardContent(
+                    title = recipe.title,
+                    servings = recipe.servings,
+                    totalMinutes = recipe.totalTimeMinutes,
+                    activeMinutes = recipe.activeTimeMinutes,
+                    lines = detail.lines.map { it.text },
+                    steps = recipe.steps,
+                    photo = photos?.firstOrNull(),
+                ),
+                accent,
+            )
+        }
+    }
+
     /** Puts the recipe on the Einkaufsliste or takes it off, with undo. */
     fun toggleListed() {
         val listing = !listed
@@ -323,6 +350,9 @@ fun RecipeDetailScreen(
                 },
                 actions = {
                     if (recipe != null) {
+                        IconButton(onClick = ::shareCard) {
+                            Icon(Icons.Filled.Share, stringResource(R.string.action_share))
+                        }
                         IconButton(onClick = onEdit) {
                             Icon(Icons.Filled.Edit, stringResource(R.string.action_edit))
                         }
