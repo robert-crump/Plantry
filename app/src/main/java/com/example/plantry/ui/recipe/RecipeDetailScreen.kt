@@ -3,6 +3,7 @@ package com.example.plantry.ui.recipe
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,22 +26,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddShoppingCart
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.RemoveShoppingCart
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -52,8 +53,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,17 +66,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -99,14 +108,16 @@ import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.StoreSection
 import com.example.plantry.data.resolve
 import com.example.plantry.data.settings.Settings
-import com.example.plantry.ui.HideOnScrollFab
 import com.example.plantry.ui.ShowMoreToggle
+import com.example.plantry.ui.cooklog.icon
+import com.example.plantry.ui.cooklog.label
+import com.example.plantry.ui.currentLocale
+import com.example.plantry.ui.theme.highlightGreen
 import com.example.plantry.ui.collapsedCount
 import com.example.plantry.ui.cooklog.PlanDatePickerDialog
-import com.example.plantry.ui.cooklog.RecipeGlanceRow
 import com.example.plantry.ui.ingredient.label
-import com.example.plantry.ui.rememberFabVisibility
 import java.time.LocalDate
+import java.time.format.TextStyle
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -280,12 +291,18 @@ fun RecipeDetailScreen(
     }
     // Opening state of the Nährwerte rows; closed whenever the screen opens.
     var openNutrients by remember { mutableStateOf(emptySet<Nutrient>()) }
-    val fab = rememberFabVisibility()
+    val scroll = rememberScrollState()
+    // Bottom of the header title inside the scrolling column; the app bar shows the title once it is above the top.
+    var titleBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val titleGone = scroll.value > titleBottom
+    val barTitleAlpha by animateFloatAsState(if (titleGone) 1f else 0f, label = "barTitle")
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(recipe?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(recipe?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(barTitleAlpha))
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
@@ -293,30 +310,15 @@ fun RecipeDetailScreen(
                 },
                 actions = {
                     if (recipe != null) {
-                        IconButton(onClick = ::toggleListed) {
-                            if (listed) {
-                                Icon(Icons.Filled.RemoveShoppingCart, stringResource(R.string.shopping_remove))
-                            } else {
-                                Icon(Icons.Filled.AddShoppingCart, stringResource(R.string.shopping_add))
-                            }
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Filled.Edit, stringResource(R.string.action_edit))
                         }
-                        OverflowMenu(onEdit = onEdit, onDelete = { confirmDelete = true })
+                        OverflowMenu(onDelete = { confirmDelete = true })
                     }
                 },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (state != null) {
-                HideOnScrollFab(fab) {
-                    ExtendedFloatingActionButton(
-                        onClick = { pickPlanDate = true },
-                        icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
-                        text = { Text(stringResource(R.string.plan_action)) },
-                    )
-                }
-            }
-        },
     ) { padding ->
         val detail = state ?: return@Scaffold
         val current = detail.recipe
@@ -324,8 +326,7 @@ fun RecipeDetailScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .nestedScroll(fab.connection)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
         ) {
             photos?.let {
                 PhotoRoll(
@@ -336,15 +337,41 @@ fun RecipeDetailScreen(
                     onAdd = { choosingPhotoSource = true },
                 )
             }
+            Text(
+                current.title,
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                    .onGloballyPositioned { titleBottom = it.positionInParent().y.toInt() + it.size.height },
+            )
             // Without lines its zeros would say nothing.
-            if (detail.lines.isNotEmpty()) {
-                Row(
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f))
-                    detail.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
-                    CompactCookingTimeChip(current.totalTimeMinutes, Modifier.padding(start = 8.dp))
+            if (detail.lines.isNotEmpty()) ValueTiles(detail.stats, detail.highlights)
+            InfoLine(
+                totalMinutes = current.totalTimeMinutes,
+                band = detail.priceBand,
+                servings = current.servings,
+                onPriceClick = { showPrice = true },
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = { pickPlanDate = true }, modifier = Modifier.weight(1f)) {
+                    Text(
+                        detail.plannedOn?.let { stringResource(R.string.plan_action_planned, plannedButtonDate(it)) }
+                            ?: stringResource(R.string.plan_action),
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                FilledTonalButton(onClick = ::toggleListed, modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(if (listed) R.string.shopping_listed_button else R.string.shopping_add),
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
             MetadataCard(
@@ -503,23 +530,15 @@ fun RecipeDetailScreen(
     }
 }
 
-/** "Bearbeiten" and "Löschen" behind the overflow icon. */
+/** "Löschen" behind the overflow icon. */
 @Composable
-private fun OverflowMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun OverflowMenu(onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_edit)) },
-                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onEdit()
-                },
-            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_delete)) },
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
@@ -528,6 +547,101 @@ private fun OverflowMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
                     onDelete()
                 },
             )
+        }
+    }
+}
+
+/** "Fr., 12.12." */
+@Composable
+private fun plannedButtonDate(date: LocalDate): String {
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, currentLocale()).trimEnd('.')
+    return "$weekday., ${date.dayOfMonth}.${date.monthValue}."
+}
+
+/** Pflanzenpunkte, Protein and Ballaststoffe per portion; a tile is filled green when its highlight is reached. */
+@Composable
+private fun ValueTiles(stats: RecipeStats, highlights: Set<RecipeHighlight>) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ValueTile(RecipeHighlight.PLANT_POINT_POWER, R.string.recipe_sort_plant_points, stats.roundedPlantPoints.toString(), highlights, Modifier.weight(1f))
+        ValueTile(RecipeHighlight.HIGH_PROTEIN, R.string.nutrient_name_protein, stringResource(R.string.recipe_stats_grams, stats.roundedProtein), highlights, Modifier.weight(1f))
+        ValueTile(
+            RecipeHighlight.HIGH_FIBRE,
+            R.string.nutrient_name_fibre,
+            stats.roundedFibre?.let { stringResource(R.string.recipe_stats_grams, it) } ?: "–",
+            highlights,
+            Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ValueTile(
+    highlight: RecipeHighlight,
+    @StringRes name: Int,
+    value: String,
+    highlights: Set<RecipeHighlight>,
+    modifier: Modifier,
+) {
+    val reached = highlight in highlights
+    val green = highlightGreen
+    val container = if (reached) green else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = when {
+        !reached -> MaterialTheme.colorScheme.onSurface
+        green.luminance() > 0.5f -> Color.Black
+        else -> Color.White
+    }
+    val label = stringResource(name)
+    val spoken = if (reached) "$label: $value, ${stringResource(highlight.label)}" else "$label: $value"
+    Surface(
+        modifier.clearAndSetSemantics { contentDescription = spoken },
+        shape = RoundedCornerShape(12.dp),
+        color = container,
+        contentColor = content,
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp))
+                Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false)
+            }
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** "45 Min. · €€ · 4 Portionen"; each part is left out where unknown, the price band opens the price sheet. */
+@Composable
+private fun InfoLine(totalMinutes: Int?, band: PriceBand?, servings: Int, onPriceClick: () -> Unit) {
+    val parts = buildList<@Composable () -> Unit> {
+        if (totalMinutes != null) add { Text(stringResource(R.string.recipe_minutes, totalMinutes), style = MaterialTheme.typography.bodyMedium) }
+        if (band != null) {
+            add {
+                val spoken = stringResource(R.string.recipe_price_band, band.symbol)
+                Text(
+                    band.symbol,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(onClickLabel = stringResource(R.string.recipe_price_open), onClick = onPriceClick)
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .semantics { contentDescription = spoken },
+                )
+            }
+        }
+        add { Text(pluralStringResource(R.plurals.recipe_servings_count, servings, servings), style = MaterialTheme.typography.bodyMedium) }
+    }
+    Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+            parts.forEachIndexed { index, part ->
+                if (index > 0) Text("·", style = MaterialTheme.typography.bodyMedium)
+                part()
+            }
         }
     }
 }

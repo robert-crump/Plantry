@@ -236,6 +236,12 @@
     <string name="recipe_price_band">Preisklasse %1$s</string>
     <string name="highlight_plant_point_power">Pflanzenpunkte-Power</string>
     <string name="plan_action">Planen</string>
+    <string name="plan_action_planned">Geplant: %1$s</string>
+    <string name="shopping_listed_button">Auf der Einkaufsliste ✓</string>
+    <plurals name="recipe_servings_count">
+        <item quantity="one">%1$d Portion</item>
+        <item quantity="other">%1$d Portionen</item>
+    </plurals>
     <string name="planned_title">Geplant</string>
     <string name="planned_history_title">Verlauf</string>
     <string name="cook_week_this">Diese Woche</string>
