@@ -132,6 +132,9 @@
     <string name="recipe_line_add">Zutat hinzufügen</string>
     <string name="recipe_section_steps">Zubereitung</string>
     <string name="recipe_section_notes">Notizen</string>
+    <string name="recipe_section_info">Infos</string>
+    <string name="recipe_tab_nutrition">Nährwerte</string>
+    <string name="recipe_last_cooked">Zuletzt gekocht</string>
     <string name="recipe_notes_hint">Tippe hier, um eine Notiz hinzuzufügen</string>
     <string name="recipe_notes_edit">Notizen bearbeiten</string>
     <string name="recipe_notes_discard_message">Deine Änderungen an den Notizen gehen verloren.</string>

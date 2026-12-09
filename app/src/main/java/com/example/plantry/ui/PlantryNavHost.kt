@@ -543,6 +543,7 @@ fun PlantryNavHost(
                                 app.photoCompressor::compress,
                                 settingsRepository.settings,
                                 app.shoppingList,
+                                cookLogRepository,
                             )
                         },
                         onBack = { navController.popBackStack() },

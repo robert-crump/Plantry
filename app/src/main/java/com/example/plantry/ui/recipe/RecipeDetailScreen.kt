@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,10 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,7 +42,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -55,6 +58,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +74,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -91,6 +96,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.plantry.R
+import com.example.plantry.data.CookLogRepository
 import com.example.plantry.data.CookingSteps
 import com.example.plantry.data.IngredientRepository
 import com.example.plantry.data.Nutrient
@@ -108,20 +114,20 @@ import com.example.plantry.data.ShoppingList
 import com.example.plantry.data.StoreSection
 import com.example.plantry.data.resolve
 import com.example.plantry.data.settings.Settings
-import com.example.plantry.ui.ShowMoreToggle
 import com.example.plantry.ui.cooklog.icon
 import com.example.plantry.ui.cooklog.label
 import com.example.plantry.ui.currentLocale
 import com.example.plantry.ui.theme.highlightGreen
-import com.example.plantry.ui.collapsedCount
 import com.example.plantry.ui.cooklog.PlanDatePickerDialog
 import com.example.plantry.ui.ingredient.label
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -151,8 +157,13 @@ class RecipeDetailViewModel(
     /** For the thresholds the highlights and price band are judged by. */
     settings: StateFlow<Settings>,
     private val shoppingList: ShoppingList,
+    cookLog: CookLogRepository,
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
+    /** The day the recipe was cooked last; null while it never was. */
+    val lastCooked: StateFlow<LocalDate?> = cookLog.observeLastCooked().map { it[recipeId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Whether the recipe is on the Einkaufsliste. */
     val listed: StateFlow<Boolean> = shoppingList.observeListed(recipeId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -234,7 +245,7 @@ class RecipeDetailViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun RecipeDetailScreen(
     viewModel: RecipeDetailViewModel,
@@ -291,11 +302,13 @@ fun RecipeDetailScreen(
     }
     // Opening state of the Nährwerte rows; closed whenever the screen opens.
     var openNutrients by remember { mutableStateOf(emptySet<Nutrient>()) }
-    val scroll = rememberScrollState()
-    // Bottom of the header title inside the scrolling column; the app bar shows the title once it is above the top.
+    val list = rememberLazyListState()
+    // Bottom of the header title inside the header item; the app bar shows the title once it is above the top.
     var titleBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
-    val titleGone = scroll.value > titleBottom
+    val titleGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom } }
     val barTitleAlpha by animateFloatAsState(if (titleGone) 1f else 0f, label = "barTitle")
+    var tabRowHeight by remember { mutableIntStateOf(0) }
+    val lastCooked by viewModel.lastCooked.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -322,112 +335,141 @@ fun RecipeDetailScreen(
     ) { padding ->
         val detail = state ?: return@Scaffold
         val current = detail.recipe
-        Column(
+        val sections = buildList {
+            add(DetailSection.INGREDIENTS)
+            add(DetailSection.STEPS)
+            if (detail.lines.isNotEmpty()) add(DetailSection.NUTRITION)
+            add(DetailSection.NOTES)
+            add(DetailSection.INFO)
+        }
+        // Item 0 is the header, 1 the tab row; every section is a heading item and a content item.
+        val anchors = sections.mapIndexed { i, section -> SectionAnchor(section, 2 + i * 2) }
+        val active by remember(anchors) {
+            derivedStateOf {
+                val info = list.layoutInfo
+                val visible = info.visibleItemsInfo
+                val lastVisible = visible.lastOrNull()?.index ?: 0
+                activeSection(
+                    anchors,
+                    firstVisibleIndex = list.firstVisibleItemIndex,
+                    lastVisibleIndex = lastVisible,
+                    visibleTops = visible.associate { it.index to it.offset },
+                    stickyBottom = tabRowHeight,
+                    atBottom = lastVisible == info.totalItemsCount - 1 && !list.canScrollForward,
+                )
+            }
+        }
+        LazyColumn(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scroll),
+                .padding(padding),
+            state = list,
         ) {
-            photos?.let {
-                PhotoRoll(
-                    it,
-                    onOpen = { index -> openPhoto = index },
-                    modifier = Modifier.padding(top = 8.dp),
-                    state = photoRoll,
-                    onAdd = { choosingPhotoSource = true },
-                )
-            }
-            Text(
-                current.title,
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                    .onGloballyPositioned { titleBottom = it.positionInParent().y.toInt() + it.size.height },
-            )
-            // Without lines its zeros would say nothing.
-            if (detail.lines.isNotEmpty()) ValueTiles(detail.stats, detail.highlights)
-            InfoLine(
-                totalMinutes = current.totalTimeMinutes,
-                band = detail.priceBand,
-                servings = current.servings,
-                onPriceClick = { showPrice = true },
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = { pickPlanDate = true }, modifier = Modifier.weight(1f)) {
+            item(key = "header") {
+                Column {
+                    photos?.let {
+                        PhotoRoll(
+                            it,
+                            onOpen = { index -> openPhoto = index },
+                            modifier = Modifier.padding(top = 8.dp),
+                            state = photoRoll,
+                            onAdd = { choosingPhotoSource = true },
+                        )
+                    }
                     Text(
-                        detail.plannedOn?.let { stringResource(R.string.plan_action_planned, plannedButtonDate(it)) }
-                            ?: stringResource(R.string.plan_action),
-                        maxLines = 2,
-                        textAlign = TextAlign.Center,
+                        current.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                            .onGloballyPositioned { titleBottom = it.positionInParent().y.toInt() + it.size.height },
                     )
-                }
-                FilledTonalButton(onClick = ::toggleListed, modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(if (listed) R.string.shopping_listed_button else R.string.shopping_add),
-                        maxLines = 2,
-                        textAlign = TextAlign.Center,
+                    // Without lines its zeros would say nothing.
+                    if (detail.lines.isNotEmpty()) ValueTiles(detail.stats, detail.highlights)
+                    InfoLine(
+                        totalMinutes = current.totalTimeMinutes,
+                        band = detail.priceBand,
+                        servings = current.servings,
+                        onPriceClick = { showPrice = true },
                     )
-                }
-            }
-            MetadataCard(
-                current,
-                price = detail.price.takeIf { detail.lines.isNotEmpty() },
-                onPriceClick = { showPrice = true },
-            )
-
-            TappableCard(
-                R.string.recipe_section_notes,
-                hint = R.string.recipe_notes_hint,
-                editLabel = R.string.recipe_notes_edit,
-                isEmpty = current.notes.isEmpty(),
-                onClick = { editNotes = true },
-            ) {
-                Text(
-                    current.notes,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                )
-            }
-
-            DetailCard {
-                SectionTitle(R.string.recipe_section_lines)
-                if (detail.lines.isEmpty()) {
-                    Text(
-                        stringResource(R.string.recipe_lines_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-                IngredientList(detail.lines, onLineClick = { onIngredientClick(it.ingredientId) })
-            }
-
-            TappableCard(
-                R.string.recipe_section_steps,
-                hint = R.string.recipe_steps_add_hint,
-                editLabel = R.string.recipe_steps_edit,
-                isEmpty = current.steps.isEmpty(),
-                onClick = { editSteps = true },
-            ) {
-                StepList(current.steps)
-            }
-
-            if (detail.lines.isNotEmpty()) {
-                DetailCard {
-                    SectionTitle(R.string.recipe_section_nutrition)
-                    NutrientList(
-                        detail.nutrition,
-                        expanded = openNutrients,
-                        onToggle = { openNutrients = if (it in openNutrients) openNutrients - it else openNutrients + it },
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { pickPlanDate = true }, modifier = Modifier.weight(1f)) {
+                            Text(
+                                detail.plannedOn?.let { stringResource(R.string.plan_action_planned, plannedButtonDate(it)) }
+                                    ?: stringResource(R.string.plan_action),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        FilledTonalButton(onClick = ::toggleListed, modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(if (listed) R.string.shopping_listed_button else R.string.shopping_add),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            stickyHeader(key = "tabs") {
+                Surface(Modifier.onSizeChanged { tabRowHeight = it.height }, color = MaterialTheme.colorScheme.surface) {
+                    PrimaryScrollableTabRow(
+                        selectedTabIndex = sections.indexOf(active).coerceAtLeast(0),
+                        edgePadding = 8.dp,
+                        containerColor = Color.Transparent,
+                    ) {
+                        anchors.forEach { anchor ->
+                            Tab(
+                                selected = anchor.section == active,
+                                onClick = { scope.launch { list.animateScrollToItem(anchor.itemIndex, scrollOffset = -tabRowHeight) } },
+                                text = { Text(stringResource(anchor.section.tab)) },
+                            )
+                        }
+                    }
+                }
+            }
+            sections.forEach { section ->
+                item(key = "$section-title") { SectionHeading(if (section == DetailSection.NUTRITION) R.string.recipe_section_nutrition else section.tab) }
+                item(key = "$section-content") {
+                    when (section) {
+                        DetailSection.INGREDIENTS -> {
+                            if (detail.lines.isEmpty()) {
+                                SectionHint(R.string.recipe_lines_empty)
+                            } else {
+                                IngredientList(detail.lines, onLineClick = { onIngredientClick(it.ingredientId) })
+                            }
+                        }
+                        DetailSection.STEPS -> EditableText(
+                            hint = R.string.recipe_steps_add_hint,
+                            editLabel = R.string.recipe_steps_edit,
+                            isEmpty = current.steps.isEmpty(),
+                            onClick = { editSteps = true },
+                        ) { StepList(current.steps) }
+                        DetailSection.NUTRITION -> NutrientList(
+                            detail.nutrition,
+                            expanded = openNutrients,
+                            onToggle = { openNutrients = if (it in openNutrients) openNutrients - it else openNutrients + it },
+                        )
+                        DetailSection.NOTES -> EditableText(
+                            hint = R.string.recipe_notes_hint,
+                            editLabel = R.string.recipe_notes_edit,
+                            isEmpty = current.notes.isEmpty(),
+                            onClick = { editNotes = true },
+                        ) { Text(current.notes, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                        DetailSection.INFO -> InfoList(
+                            current,
+                            lastCooked = lastCooked,
+                            price = detail.price.takeIf { detail.lines.isNotEmpty() },
+                            onPriceClick = { showPrice = true },
+                        )
+                    }
+                }
+            }
+            item(key = "end") { Spacer(Modifier.height(24.dp)) }
         }
 
         val shown = photos.orEmpty()
@@ -646,79 +688,69 @@ private fun InfoLine(totalMinutes: Int?, band: PriceBand?, servings: Int, onPric
     }
 }
 
+/** A section's heading, titleMedium over a thin divider. */
 @Composable
-private fun DetailCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(Modifier.padding(bottom = 8.dp)) { content() }
+private fun SectionHeading(@StringRes text: Int) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+        Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
+        HorizontalDivider(Modifier.padding(top = 8.dp))
     }
 }
 
-/**
- * The same for every Art: Arbeitszeit | Gesamtzeit, Portionen | Pflanzenpunkte, Art | Preis pro Portion,
- * then Quelle at full width. [plantPoints] null shows "—".
- */
 @Composable
-private fun MetadataCard(
-    recipe: Recipe,
-    /** Null without lines, which shows "—"; tapping the cell opens the [PriceSheet]. */
-    price: RecipePrice?,
-    onPriceClick: () -> Unit,
-) {
-    DetailCard {
-        Column(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MetadataCell(R.string.recipe_active_time, Modifier.weight(1f)) { MinutesValue(recipe.activeTimeMinutes) }
-                MetadataCell(R.string.recipe_total_time, Modifier.weight(1f)) { MinutesValue(recipe.totalTimeMinutes) }
+private fun SectionHint(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+/** Label and value rows: Zuletzt gekocht, times, Portionen, Art, Preis pro Portion (opens the price sheet), Quelle. */
+@Composable
+private fun InfoList(recipe: Recipe, lastCooked: LocalDate?, price: RecipePrice?, onPriceClick: () -> Unit) {
+    val none = stringResource(R.string.recipe_time_none)
+    val minutes: @Composable (Int?) -> Unit = { m -> InfoValue(m?.let { stringResource(R.string.recipe_minutes, it) } ?: none) }
+    Column(Modifier.padding(top = 4.dp)) {
+        InfoRow(R.string.recipe_last_cooked) { InfoValue(lastCooked?.format(LAST_COOKED_FORMAT) ?: none) }
+        InfoRow(R.string.recipe_active_time) { minutes(recipe.activeTimeMinutes) }
+        InfoRow(R.string.recipe_total_time) { minutes(recipe.totalTimeMinutes) }
+        InfoRow(R.string.recipe_servings) { InfoValue(recipe.servings.toString()) }
+        InfoRow(R.string.recipe_dish) { InfoValue(stringResource(recipe.dish.label)) }
+        if (price == null) {
+            InfoRow(R.string.recipe_price) { InfoValue(none) }
+        } else {
+            InfoRow(R.string.recipe_price, Modifier.clickable(onClickLabel = stringResource(R.string.recipe_price_open), onClick = onPriceClick)) {
+                PricePerPortion(price)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MetadataCell(R.string.recipe_servings, Modifier.weight(1f)) { MetadataValue(recipe.servings.toString()) }
-                MetadataCell(R.string.recipe_dish, Modifier.weight(1f)) { MetadataValue(stringResource(recipe.dish.label)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (price == null) {
-                    MetadataCell(R.string.recipe_price, Modifier.weight(1f)) { MetadataValue(stringResource(R.string.recipe_time_none)) }
-                } else {
-                    MetadataCell(
-                        R.string.recipe_price,
-                        Modifier
-                            .weight(1f)
-                            .clickable(onClickLabel = stringResource(R.string.recipe_price_open), onClick = onPriceClick),
-                    ) { PricePerPortion(price) }
-                }
-            }
-            MetadataCell(R.string.recipe_source, Modifier.fillMaxWidth()) { MetadataValue(sourceLabel(recipe)) }
         }
+        InfoRow(R.string.recipe_source) { InfoValue(sourceLabel(recipe)) }
     }
 }
 
+private val LAST_COOKED_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
 @Composable
-private fun MetadataCell(@StringRes label: Int, modifier: Modifier, value: @Composable () -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun InfoRow(@StringRes label: Int, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             stringResource(label),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
         value()
     }
 }
 
 @Composable
-private fun MetadataValue(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge)
-}
-
-/** E.g. "25 Min.", or "—" without a time. */
-@Composable
-private fun MinutesValue(minutes: Int?) {
-    MetadataValue(minutes?.let { stringResource(R.string.recipe_minutes, it) } ?: stringResource(R.string.recipe_time_none))
+private fun InfoValue(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
 }
 
 /**
@@ -778,23 +810,12 @@ private fun OutlinedInfoChip(modifier: Modifier, content: @Composable () -> Unit
     }
 }
 
-/**
- * The lines one per line, under a header for each store section, see [ingredientListRows]. A long
- * list shows only its first lines, see [collapsedCount], and a toggle below them for the rest;
- * it starts collapsed whenever the screen opens. Each line is tappable.
- */
+/** The lines one per line, under a header for each store section, see [ingredientListRows]. Each line is tappable. */
 @Composable
 private fun IngredientList(lines: List<ShownLine>, onLineClick: (ShownLine) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val collapsed = collapsedCount(lines.size)
-    val hidden = lines.size - collapsed
-    Column(
-        Modifier
-            .padding(vertical = 8.dp)
-            .animateContentSize(),
-    ) {
+    Column(Modifier.padding(vertical = 4.dp)) {
         val openLabel = stringResource(R.string.recipe_line_open)
-        ingredientListRows(lines, if (expanded) lines.size else collapsed).forEach { row ->
+        ingredientListRows(lines, lines.size).forEach { row ->
             when (row) {
                 is IngredientListRow.Header -> Text(
                     stringResource(row.section.label),
@@ -814,13 +835,6 @@ private fun IngredientList(lines: List<ShownLine>, onLineClick: (ShownLine) -> U
                 }
             }
         }
-        if (hidden > 0) {
-            ShowMoreToggle(
-                expanded,
-                pluralStringResource(R.plurals.recipe_lines_more, hidden, hidden),
-                onToggle = { expanded = !expanded },
-            )
-        }
     }
 }
 
@@ -828,7 +842,7 @@ private fun IngredientList(lines: List<ShownLine>, onLineClick: (ShownLine) -> U
 @Composable
 private fun StepList(steps: List<String>) {
     Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         steps.forEachIndexed { index, step ->
@@ -846,56 +860,24 @@ private fun StepList(steps: List<String>) {
 }
 
 /**
- * A section edited in place, such as the Notizen: always shown, with [content] or, while [isEmpty],
- * the [hint] to add some; tapping anywhere on it calls [onClick], e.g. to open a [TextDialog].
+ * A section edited in place, such as the Notizen: [content], or, while [isEmpty], the [hint] to add
+ * some; tapping anywhere on it calls [onClick], e.g. to open a [TextDialog].
  */
 @Composable
-private fun TappableCard(
-    @StringRes title: Int,
+private fun EditableText(
     @StringRes hint: Int,
     @StringRes editLabel: Int,
     isEmpty: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(editLabel), onClick = onClick)
-                .padding(bottom = 16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f)) { SectionTitle(title) }
-                if (!isEmpty) {
-                    Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 16.dp).size(18.dp),
-                    )
-                }
-            }
-            if (isEmpty) {
-                Text(
-                    stringResource(hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                )
-            } else {
-                content()
-            }
-        }
+    Box(Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(editLabel), onClick = onClick)) {
+        if (isEmpty) SectionHint(hint) else content()
     }
 }
 
 /**
- * Edits a [TappableCard]'s text, starting from [saved], in a field of [lines] lines. A tap outside
+ * Edits a section's text, starting from [saved], in a field of [lines] lines. A tap outside
  * does nothing; Back or Abbrechen asks with [discardMessage] before dropping changed text.
  */
 @Composable
@@ -972,14 +954,4 @@ internal fun ingredientListRows(lines: List<ShownLine>, shown: Int): List<Ingred
             add(IngredientListRow.Line(line))
         }
     }
-}
-
-@Composable
-private fun SectionTitle(@StringRes text: Int) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
-    )
 }
