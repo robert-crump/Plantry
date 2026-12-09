@@ -272,11 +272,21 @@ class BackupRepositoryTest {
         val file = Json.parseToJsonElement(source.export()).jsonObject
         val settings = JsonObject(file.getValue("settings").jsonObject - "thresholds")
         val format7 = JsonObject(file + ("formatVersion" to JsonPrimitive(7)) + ("settings" to settings)).toString()
-        val target = Device().apply { this.settings.setThreshold(Threshold.CARBS, 70) }
+        val target = Device().apply { this.settings.setThreshold(Threshold.FIBRE, 15) }
 
         target.repository.import(target.repository.read(format7))
 
         assertEquals(RecipeThresholds(), target.settings.settings.value.thresholds)
+    }
+
+    @Test
+    fun read_removedCarbsAndKcalThresholds_areIgnored() = runTest {
+        val json = source.export().replace(Regex("\"PROTEIN\": 25"), "\"PROTEIN\": 25, \"CARBS\": 70, \"KCAL\": 500")
+        val target = Device()
+
+        target.repository.import(target.repository.read(json))
+
+        assertEquals(25, target.settings.settings.value.thresholds.protein)
     }
 
     @Test

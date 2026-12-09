@@ -130,10 +130,18 @@ class SettingsRepositoryTest {
 
     @Test
     fun setThreshold_rejectsOutOfRangeAndCrossingPriceBands() {
-        assertFalse(repository.setThreshold(Threshold.KCAL, 0))
+        assertFalse(repository.setThreshold(Threshold.FIBRE, 0))
         assertFalse(repository.setThreshold(Threshold.PRICE_MID, 4))
 
         assertEquals(RecipeThresholds(), repository.settings.value.thresholds)
+    }
+
+    @Test
+    fun thresholds_removedCarbsAndKcalKeys_areIgnored() {
+        storage.putString("threshold_carbs", "70")
+        storage.putString("threshold_kcal", "500")
+
+        assertEquals(RecipeThresholds(), SettingsRepository(storage, ReversingCipher).settings.value.thresholds)
     }
 
     @Test

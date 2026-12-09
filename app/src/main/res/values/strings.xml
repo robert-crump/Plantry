@@ -232,11 +232,9 @@
     <string name="recipe_search_clear">Suche löschen</string>
     <string name="recipe_search_planned">Geplant für %1$s</string>
     <string name="recipe_stats_grams">%1$dg</string>
-    <string name="recipe_stats_kcal">%1$dkcal</string>
     <!-- %1$s is €, €€ or €€€ -->
     <string name="recipe_price_band">Preisklasse %1$s</string>
     <string name="highlight_plant_point_power">Pflanzenpunkte-Power</string>
-    <string name="highlight_low_calorie">Kalorienarm</string>
     <string name="plan_action">Planen</string>
     <string name="planned_title">Geplant</string>
     <string name="planned_history_title">Verlauf</string>
@@ -583,7 +581,6 @@
     <string name="settings_threshold_range">%1$d bis %2$d</string>
     <string name="threshold_unit_plant_points">Pflanzenpunkte</string>
     <string name="threshold_unit_grams">Gramm je Portion</string>
-    <string name="threshold_unit_kcal">kcal je Portion</string>
     <string name="threshold_unit_euros">Euro je Portion</string>
     <plurals name="settings_cooldown_days">
         <item quantity="one">%d Tag</item>
@@ -652,7 +649,6 @@
     <string name="about_recipe_tags">Rezept-Tags</string>
     <!-- %1$s is an amount such as "30 g Protein" -->
     <string name="about_at_least_per_portion">ab %1$s je Portion</string>
-    <string name="about_at_most_kcal_per_portion">höchstens %1$d kcal je Portion</string>
     <string name="about_at_least_plant_points">ab %1$d Pflanzenpunkten</string>
     <string name="about_price_bands">Preisklassen</string>
     <string name="about_price_below">unter %1$d € je Portion</string>

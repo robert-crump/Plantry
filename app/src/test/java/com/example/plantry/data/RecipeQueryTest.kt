@@ -14,7 +14,7 @@ class RecipeQueryTest {
     private val salt = ingredient(6, "Salz")
     private val oil = ingredient(7, "Olivenöl")
     private val proteinPowder = ingredient(8, "Proteinpulver", Nutrition(protein = 80.0))
-    private val oats = ingredient(9, "Haferflocken", Nutrition(carbs = 60.0))
+    private val oats = ingredient(9, "Haferflocken", Nutrition(carbs = 60.0, fibre = 12.0))
 
     private val ingredients = listOf(riceDry, riceCooked, lentils, tofu, cumin, salt, oil, proteinPowder, oats).associateBy { it.id }
 
@@ -308,7 +308,7 @@ class RecipeQueryTest {
 
     @Test
     fun highlightFilter_needsEveryChosenHighlight() {
-        // Per portion: Shake 40 g protein; Porridge 60 g carbs; Kraftriegel both; Reis neither.
+        // Per portion: Shake 40 g protein; Porridge 12 g fibre; Kraftriegel both; Reis neither.
         val recipes = listOf(recipe(1, "Shake"), recipe(2, "Porridge"), recipe(3, "Kraftriegel"), recipe(4, "Reis"))
         val lines = listOf(
             line(1, proteinPowder),
@@ -317,11 +317,11 @@ class RecipeQueryTest {
             line(4, riceDry),
         )
         val highProtein = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_PROTEIN))
-        val highCarb = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_CARB))
-        val both = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_PROTEIN, RecipeHighlight.HIGH_CARB))
+        val highFibre = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_FIBRE))
+        val both = RecipeFilter(highlights = setOf(RecipeHighlight.HIGH_PROTEIN, RecipeHighlight.HIGH_FIBRE))
 
         assertEquals(listOf("Kraftriegel", "Shake"), run(recipes, lines, highProtein).titles())
-        assertEquals(listOf("Kraftriegel", "Porridge"), run(recipes, lines, highCarb).titles())
+        assertEquals(listOf("Kraftriegel", "Porridge"), run(recipes, lines, highFibre).titles())
         assertEquals(listOf("Kraftriegel"), run(recipes, lines, both).titles())
     }
 

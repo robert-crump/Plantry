@@ -1,14 +1,12 @@
 {
-    "formatVersion": 9,
+    "formatVersion": 10,
     "settings": {
         "scanModel": "opus",
         "cooldownDays": 21,
         "thresholds": {
             "PLANT_POINTS": 5,
             "PROTEIN": 30,
-            "CARBS": 50,
             "FIBRE": 10,
-            "KCAL": 600,
             "PRICE_MID": 2,
             "PRICE_HIGH": 4
         }

@@ -23,6 +23,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -43,6 +44,7 @@ import com.example.plantry.data.RecipeHighlight
 import com.example.plantry.data.RecipeThresholds
 import com.example.plantry.data.planner.SuggestionRanker
 import com.example.plantry.data.planner.WeeklyPlantPointsGoal
+import com.example.plantry.ui.cooklog.CarbsIcon
 import com.example.plantry.ui.cooklog.icon
 import com.example.plantry.ui.cooklog.label
 import com.example.plantry.ui.currentLocale
@@ -118,7 +120,7 @@ fun AboutScreen(cooldownDays: Int, thresholds: RecipeThresholds, onBack: () -> U
                 *IngredientChip.entries.map { chip ->
                     @Composable {
                         AboutRow(stringResource(chip.label), chip.threshold()) {
-                            Icon(chip.highlight.icon, contentDescription = null)
+                            Icon(chip.icon, contentDescription = null)
                         }
                     }
                 }.toTypedArray(),
@@ -215,12 +217,12 @@ private fun IngredientChip.threshold(): String {
     )
 }
 
-/** The recipe tag of the same nutrient, whose icon the chip borrows. */
-private val IngredientChip.highlight: RecipeHighlight
-    get() = when (this) {
-        IngredientChip.HIGH_PROTEIN -> RecipeHighlight.HIGH_PROTEIN
-        IngredientChip.HIGH_CARBS -> RecipeHighlight.HIGH_CARB
-        IngredientChip.HIGH_FIBRE -> RecipeHighlight.HIGH_FIBRE
+/** The icon of the chip's nutrient, the same as the recipe tag's where there is one. */
+private val IngredientChip.icon: Painter
+    @Composable get() = when (this) {
+        IngredientChip.HIGH_PROTEIN -> RecipeHighlight.HIGH_PROTEIN.icon
+        IngredientChip.HIGH_CARBS -> CarbsIcon
+        IngredientChip.HIGH_FIBRE -> RecipeHighlight.HIGH_FIBRE.icon
     }
 
 @Composable

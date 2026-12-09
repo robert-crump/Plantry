@@ -7,7 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BakeryDining
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Grass
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,10 +27,11 @@ import com.example.plantry.ui.theme.highlightGreen
 
 /**
  * A recipe at a glance, per portion and rounded: the leaf with plant points, then only the "hero"
- * stats the recipe earns ([highlights]) in the order flame (kcal), [ProteinIcon] (protein),
- * croissant (carbs), grass (fibre), e.g. "🌱 7  💪 32g  🌾 12g".
+ * stats the recipe earns ([highlights]) in the order [ProteinIcon] (protein), grass (fibre),
+ * e.g. "🌱 7  💪 32g  🌾 12g".
  *
- * [alsoShown] shows one more stat even when it isn't a hero, e.g. the one the list is sorted by.
+ * [alsoShown] shows one more stat even when it isn't a hero, e.g. the one the list is sorted by;
+ * [alsoShowCarbs] appends carbs, never a hero, for the list sorted by them.
  * Neutral by default, for lists; with [green] (the recipe screen) the heroes are green and bold, and
  * the leaf is when it reaches Pflanzenpunkte-Power. Compact, meant for its own line below a title.
  */
@@ -41,6 +41,7 @@ fun RecipeGlanceRow(
     highlights: Set<RecipeHighlight>,
     modifier: Modifier = Modifier,
     alsoShown: RecipeHighlight? = null,
+    alsoShowCarbs: Boolean = false,
     green: Boolean = false,
 ) {
     Row(
@@ -49,8 +50,9 @@ fun RecipeGlanceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Stat(
-            RecipeHighlight.PLANT_POINT_POWER,
+            RecipeHighlight.PLANT_POINT_POWER.icon,
             stringResource(R.string.recipe_sort_plant_points),
+            RecipeHighlight.PLANT_POINT_POWER,
             stats.roundedPlantPoints.toString(),
             hero = green && RecipeHighlight.PLANT_POINT_POWER in highlights,
             highlights,
@@ -58,16 +60,17 @@ fun RecipeGlanceRow(
         GLANCE_HEROES.forEach { highlight ->
             if (highlight !in highlights && highlight != alsoShown) return@forEach
             val value = highlight.value(stats) ?: return@forEach
-            Stat(highlight, stringResource(highlight.nutrientName), value, hero = green && highlight in highlights, highlights)
+            Stat(highlight.icon, stringResource(highlight.nutrientName), highlight, value, hero = green && highlight in highlights, highlights)
+        }
+        if (alsoShowCarbs) {
+            Stat(CarbsIcon, stringResource(R.string.nutrient_name_carbs), null, stringResource(R.string.recipe_stats_grams, stats.roundedCarbs), hero = false, highlights)
         }
     }
 }
 
 /** The stats after the leaf, in the order the row shows them. */
 private val GLANCE_HEROES = listOf(
-    RecipeHighlight.LOW_CALORIE,
     RecipeHighlight.HIGH_PROTEIN,
-    RecipeHighlight.HIGH_CARB,
     RecipeHighlight.HIGH_FIBRE,
 )
 
@@ -75,18 +78,14 @@ private val GLANCE_HEROES = listOf(
 @Composable
 private fun RecipeHighlight.value(stats: RecipeStats): String? = when (this) {
     RecipeHighlight.PLANT_POINT_POWER -> stats.roundedPlantPoints.toString()
-    RecipeHighlight.LOW_CALORIE -> stats.roundedKcal?.let { stringResource(R.string.recipe_stats_kcal, it) }
     RecipeHighlight.HIGH_PROTEIN -> stringResource(R.string.recipe_stats_grams, stats.roundedProtein)
-    RecipeHighlight.HIGH_CARB -> stringResource(R.string.recipe_stats_grams, stats.roundedCarbs)
     RecipeHighlight.HIGH_FIBRE -> stats.roundedFibre?.let { stringResource(R.string.recipe_stats_grams, it) }
 }
 
 private val RecipeHighlight.nutrientName: Int
     get() = when (this) {
         RecipeHighlight.PLANT_POINT_POWER -> R.string.recipe_sort_plant_points
-        RecipeHighlight.LOW_CALORIE -> R.string.nutrient_name_kcal
         RecipeHighlight.HIGH_PROTEIN -> R.string.nutrient_name_protein
-        RecipeHighlight.HIGH_CARB -> R.string.nutrient_name_carbs
         RecipeHighlight.HIGH_FIBRE -> R.string.nutrient_name_fibre
     }
 
@@ -94,23 +93,28 @@ private val RecipeHighlight.nutrientName: Int
 val ProteinIcon: Painter
     @Composable get() = painterResource(R.drawable.ic_exercise)
 
+/** The app's carbs icon, a croissant. */
+val CarbsIcon: Painter
+    @Composable get() = rememberVectorPainter(Icons.Filled.BakeryDining)
+
 /**
- * A [hero] stat is green and bold. An earned highlight's name joins the description whether green or
- * not, so screen readers say why the stat is there.
+ * A [hero] stat is green and bold. An earned [highlight]'s name joins the description whether green
+ * or not, so screen readers say why the stat is there.
  */
 @Composable
 private fun Stat(
-    highlight: RecipeHighlight,
+    icon: Painter,
     description: String,
+    highlight: RecipeHighlight?,
     value: String,
     hero: Boolean,
     highlights: Set<RecipeHighlight>,
 ) {
-    val label = if (highlight in highlights) "$description, ${stringResource(highlight.label)}" else description
+    val label = if (highlight != null && highlight in highlights) "$description, ${stringResource(highlight.label)}" else description
     val green = highlightGreen
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            highlight.icon,
+            icon,
             contentDescription = label,
             Modifier.size(14.dp),
             tint = if (hero) green else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -131,9 +135,7 @@ val RecipeHighlight.label: Int
     get() = when (this) {
         RecipeHighlight.PLANT_POINT_POWER -> R.string.highlight_plant_point_power
         RecipeHighlight.HIGH_PROTEIN -> R.string.filter_protein
-        RecipeHighlight.HIGH_CARB -> R.string.filter_carbs
         RecipeHighlight.HIGH_FIBRE -> R.string.filter_fibre
-        RecipeHighlight.LOW_CALORIE -> R.string.highlight_low_calorie
     }
 
 /** The glance row's icon for the stat behind the highlight. */
@@ -141,7 +143,5 @@ val RecipeHighlight.icon: Painter
     @Composable get() = when (this) {
         RecipeHighlight.PLANT_POINT_POWER -> rememberVectorPainter(Icons.Filled.Eco)
         RecipeHighlight.HIGH_PROTEIN -> ProteinIcon
-        RecipeHighlight.HIGH_CARB -> rememberVectorPainter(Icons.Filled.BakeryDining)
         RecipeHighlight.HIGH_FIBRE -> rememberVectorPainter(Icons.Filled.Grass)
-        RecipeHighlight.LOW_CALORIE -> rememberVectorPainter(Icons.Filled.LocalFireDepartment)
     }

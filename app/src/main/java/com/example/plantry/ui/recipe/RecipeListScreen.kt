@@ -440,6 +440,7 @@ private fun RecipeRow(
                         item.highlights,
                         Modifier.weight(1f),
                         alsoShown = sort.shownStat,
+                        alsoShowCarbs = sort == RecipeSort.CARBS,
                     )
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -473,7 +474,6 @@ private fun CenteredMessage(text: String, modifier: Modifier = Modifier) {
 private val RecipeSort.shownStat: RecipeHighlight?
     get() = when (this) {
         RecipeSort.PROTEIN -> RecipeHighlight.HIGH_PROTEIN
-        RecipeSort.CARBS -> RecipeHighlight.HIGH_CARB
         else -> null
     }
 

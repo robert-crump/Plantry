@@ -31,9 +31,7 @@ internal fun RecipeHighlight.thresholdText(thresholds: RecipeThresholds): String
     return when (this) {
         RecipeHighlight.PLANT_POINT_POWER -> stringResource(R.string.about_at_least_plant_points, value)
         RecipeHighlight.HIGH_PROTEIN -> perPortion(R.string.filter_amount_protein, value)
-        RecipeHighlight.HIGH_CARB -> perPortion(R.string.filter_amount_carbs, value)
         RecipeHighlight.HIGH_FIBRE -> perPortion(R.string.filter_amount_fibre, value)
-        RecipeHighlight.LOW_CALORIE -> stringResource(R.string.about_at_most_kcal_per_portion, value)
     }
 }
 
@@ -58,8 +56,7 @@ internal fun Threshold.summary(thresholds: RecipeThresholds): String = when (thi
 internal val Threshold.unitLabel: Int
     @StringRes get() = when (this) {
         Threshold.PLANT_POINTS -> R.string.threshold_unit_plant_points
-        Threshold.PROTEIN, Threshold.CARBS, Threshold.FIBRE -> R.string.threshold_unit_grams
-        Threshold.KCAL -> R.string.threshold_unit_kcal
+        Threshold.PROTEIN, Threshold.FIBRE -> R.string.threshold_unit_grams
         Threshold.PRICE_MID, Threshold.PRICE_HIGH -> R.string.threshold_unit_euros
     }
 

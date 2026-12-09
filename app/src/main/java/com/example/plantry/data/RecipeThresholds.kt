@@ -11,14 +11,8 @@ enum class Threshold(val storageKey: String, val default: Int, val range: IntRan
     /** Protein-Power: at least this many g protein per portion; also the suggestions' protein target. */
     PROTEIN("threshold_protein", 30, 1..100),
 
-    /** Carb-Loader: at least this many g carbs per portion. */
-    CARBS("threshold_carbs", 50, 1..200),
-
     /** Ballaststoff-Bombe: at least this many g fibre per portion. */
     FIBRE("threshold_fibre", 10, 1..50),
-
-    /** Kalorienarm: at most this many kcal per portion. */
-    KCAL("threshold_kcal", 600, 1..2000),
 
     /** €€ from this many € per portion; below [PRICE_HIGH]. */
     PRICE_MID("threshold_price_mid", 2, 1..20),
@@ -41,9 +35,7 @@ class RecipeThresholds(values: Map<Threshold, Int> = emptyMap()) {
 
     val plantPoints: Int get() = get(Threshold.PLANT_POINTS)
     val protein: Int get() = get(Threshold.PROTEIN)
-    val carbs: Int get() = get(Threshold.CARBS)
     val fibre: Int get() = get(Threshold.FIBRE)
-    val kcal: Int get() = get(Threshold.KCAL)
     val priceMid: Int get() = get(Threshold.PRICE_MID)
     val priceHigh: Int get() = get(Threshold.PRICE_HIGH)
 

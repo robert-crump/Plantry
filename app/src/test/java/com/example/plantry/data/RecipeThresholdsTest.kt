@@ -10,7 +10,7 @@ class RecipeThresholdsTest {
     fun defaults() {
         val thresholds = RecipeThresholds()
 
-        assertEquals(listOf(5, 30, 50, 10, 600, 2, 4), Threshold.entries.map { thresholds[it] })
+        assertEquals(listOf(5, 30, 10, 2, 4), Threshold.entries.map { thresholds[it] })
     }
 
     @Test
@@ -41,12 +41,11 @@ class RecipeThresholdsTest {
 
     @Test
     fun of_missingOrOutOfRange_isTheDefault() {
-        val thresholds = RecipeThresholds.of(mapOf(Threshold.PROTEIN to 25, Threshold.CARBS to 0, Threshold.KCAL to null))
+        val thresholds = RecipeThresholds.of(mapOf(Threshold.PROTEIN to 25, Threshold.FIBRE to 0, Threshold.PLANT_POINTS to null))
 
         assertEquals(25, thresholds.protein)
-        assertEquals(50, thresholds.carbs)
-        assertEquals(600, thresholds.kcal)
         assertEquals(10, thresholds.fibre)
+        assertEquals(5, thresholds.plantPoints)
     }
 
     @Test
