@@ -287,7 +287,7 @@ data class JustLogged(val recipeId: Long, val date: LocalDate)
  * with [onJustPlannedWeekShown]. A long press selects a card or row, like Gmail: taps then toggle,
  * and a bar on top offers "Gekocht" (Geplant only) and "Löschen", each confirmed in a dialog.
  * Tapping a Geplant card's date badge picks another day for it, with undo. The selection bar also puts the selected planned recipes on the Einkaufsliste. Outside selection,
- * the top bar's cart opens the Einkaufsliste ([onShoppingList]), its badge counting what is still to buy.
+ * the top bar's cart opens the Einkaufsliste ([onShoppingList]), with a red dot while anything is still to buy.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -702,8 +702,8 @@ private fun SwipeHint() {
 }
 
 /**
- * The cart opening the Einkaufsliste, with the items still to buy as a badge (none at 0, "99+"
- * above 99). Not an IconButton: that clips its content to a circle, which cut off a two-digit badge.
+ * The cart opening the Einkaufsliste, with a red dot badge while items are still to buy (none at 0).
+ * The count is only in the content description. Not an IconButton: that clips its content to a circle.
  */
 @Composable
 private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
@@ -725,7 +725,7 @@ private fun ShoppingCartButton(openCount: Int, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        BadgedBox(badge = { if (openCount > 0) Badge { Text(if (openCount > 99) "99+" else openCount.toString()) } }) {
+        BadgedBox(badge = { if (openCount > 0) Badge() }) {
             Icon(Icons.Filled.ShoppingCart, contentDescription = null)
         }
     }
