@@ -26,41 +26,29 @@ import com.example.plantry.data.RecipeStats
 import com.example.plantry.ui.theme.highlightGreen
 
 /**
- * A recipe at a glance, per portion and rounded: the leaf with plant points, then only the "hero"
- * stats the recipe earns ([highlights]) in the order [ProteinIcon] (protein), grass (fibre),
- * e.g. "🌱 7  💪 32g  🌾 12g".
+ * A recipe at a glance, per portion and rounded: always the same three values in the same order,
+ * plant points (leaf), protein ([ProteinIcon]) and fibre (grass), e.g. "🌱 12  💪 32g  🌾 11g".
+ * A value whose highlight is in [highlights] is green and bold, the others plain grey, so near
+ * misses show. Fibre is "–" where unknown (old cooking log entries).
  *
- * [alsoShown] shows one more stat even when it isn't a hero, e.g. the one the list is sorted by;
- * [alsoShowCarbs] appends carbs, never a hero, for the list sorted by them.
- * Neutral by default, for lists; with [green] (the recipe screen) the heroes are green and bold, and
- * the leaf is when it reaches Pflanzenpunkte-Power. Compact, meant for its own line below a title.
+ * [alsoShowCarbs] appends carbs as a fourth, never green item, for the list sorted by them.
+ * Compact, meant for its own line below a title.
  */
 @Composable
 fun RecipeGlanceRow(
     stats: RecipeStats,
     highlights: Set<RecipeHighlight>,
     modifier: Modifier = Modifier,
-    alsoShown: RecipeHighlight? = null,
     alsoShowCarbs: Boolean = false,
-    green: Boolean = false,
 ) {
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Stat(
-            RecipeHighlight.PLANT_POINT_POWER.icon,
-            stringResource(R.string.recipe_sort_plant_points),
-            RecipeHighlight.PLANT_POINT_POWER,
-            stats.roundedPlantPoints.toString(),
-            hero = green && RecipeHighlight.PLANT_POINT_POWER in highlights,
-            highlights,
-        )
-        GLANCE_HEROES.forEach { highlight ->
-            if (highlight !in highlights && highlight != alsoShown) return@forEach
-            val value = highlight.value(stats) ?: return@forEach
-            Stat(highlight.icon, stringResource(highlight.nutrientName), highlight, value, hero = green && highlight in highlights, highlights)
+        GLANCE_VALUES.forEach { highlight ->
+            val value = highlight.value(stats) ?: "–"
+            Stat(highlight.icon, stringResource(highlight.nutrientName), highlight, value, hero = highlight in highlights, highlights)
         }
         if (alsoShowCarbs) {
             Stat(CarbsIcon, stringResource(R.string.nutrient_name_carbs), null, stringResource(R.string.recipe_stats_grams, stats.roundedCarbs), hero = false, highlights)
@@ -68,8 +56,9 @@ fun RecipeGlanceRow(
     }
 }
 
-/** The stats after the leaf, in the order the row shows them. */
-private val GLANCE_HEROES = listOf(
+/** The values the row always shows, in its order. */
+private val GLANCE_VALUES = listOf(
+    RecipeHighlight.PLANT_POINT_POWER,
     RecipeHighlight.HIGH_PROTEIN,
     RecipeHighlight.HIGH_FIBRE,
 )

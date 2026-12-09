@@ -342,7 +342,7 @@ fun RecipeDetailScreen(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f), green = true)
+                    RecipeGlanceRow(detail.stats, detail.highlights, Modifier.weight(1f))
                     detail.priceBand?.let { PriceBandChip(it, Modifier.padding(start = 8.dp)) }
                     CompactCookingTimeChip(current.totalTimeMinutes, Modifier.padding(start = 8.dp))
                 }

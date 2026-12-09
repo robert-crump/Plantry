@@ -439,7 +439,6 @@ private fun RecipeRow(
                         item.stats,
                         item.highlights,
                         Modifier.weight(1f),
-                        alsoShown = sort.shownStat,
                         alsoShowCarbs = sort == RecipeSort.CARBS,
                     )
                 } else {
@@ -469,13 +468,6 @@ private fun CenteredMessage(text: String, modifier: Modifier = Modifier) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-/** The stat a sort orders by, so the row shows it even when it isn't a hero. */
-private val RecipeSort.shownStat: RecipeHighlight?
-    get() = when (this) {
-        RecipeSort.PROTEIN -> RecipeHighlight.HIGH_PROTEIN
-        else -> null
-    }
 
 private val RecipeSort.label: Int
     get() = when (this) {
