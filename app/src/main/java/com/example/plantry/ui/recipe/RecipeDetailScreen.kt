@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.toArgb
@@ -428,6 +431,8 @@ fun RecipeDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(onClick = { pickPlanDate = true }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.CalendarMonth, contentDescription = null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 detail.plannedOn?.let { stringResource(R.string.plan_action_planned, plannedButtonDate(it)) }
                                     ?: stringResource(R.string.plan_action),
@@ -436,6 +441,8 @@ fun RecipeDetailScreen(
                             )
                         }
                         FilledTonalButton(onClick = ::toggleListed, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.ShoppingCart, contentDescription = null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 stringResource(if (listed) R.string.shopping_listed_button else R.string.shopping_add),
                                 maxLines = 2,
@@ -678,7 +685,7 @@ private fun ValueTile(
                 Icon(highlight.icon, contentDescription = null, Modifier.size(18.dp))
                 Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, softWrap = false)
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
